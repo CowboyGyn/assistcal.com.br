@@ -180,6 +180,7 @@ async function carregarRebanho(fazenda) {
   $("formDespesa").hidden = !fazenda;
   $("fazendaRebanho").hidden = !fazenda;
   $("fazendaManejo").hidden = !fazenda;
+  $("fazendaLeite").hidden = !fazenda;
   $("fazendaDespesas").hidden = !fazenda;
   $("fazendaGerencial").hidden = !fazenda;
   if (!fazenda) return;
@@ -234,6 +235,7 @@ async function desenharTudo(fazenda) {
   copiaHistorico = historico || null;
   desenharRebanho(rebanho);
   desenharManejo(manejo);
+  await desenharControleLeite();
   preencherVacas(rebanho);
   preencherEvento(rebanho, cadastros);
   preencherSanidade(rebanho, cadastros);
@@ -958,11 +960,96 @@ formLeite.addEventListener("submit", async (e) => {
   ok.textContent = navigator.onLine ? "Na fila: enviando..." : "📴 Guardado no aparelho: sobe quando a internet voltar.";
   ok.hidden = false;
   await desenharFila();
+  await desenharControleLeite();
   if (navigator.onLine) {
     await atualizarRebanho(fazendaDoRebanho);
     ok.hidden = true; // o resultado aparece no quadro 🔄 Sincronização
   }
 });
+
+// ---------- Controle leiteiro (histórico do script 55 + o que está na fila) ----------
+// Tudo calculado no aparelho: funciona sem internet. Pesagens ainda na fila aparecem com ⏳.
+async function leiteDoAparelho() {
+  const dias = new Map(); // "vaca|data" -> {a, d, o1, o2, o3, total, pendente}
+  for (const x of copiaHistorico?.valor.leite || []) {
+    dias.set(`${x.a}|${x.d}`, { a: x.a, d: x.d, o1: x.o1, o2: x.o2, o3: x.o3, total: x.o1 == null && x.o2 == null && x.o3 == null ? x.t : null, pendente: false });
+  }
+  for (const i of await minhaFila()) {
+    if (i.situacao !== "pendente" || i.fazenda !== fazendaDoRebanho || i.operacao !== "rebanho" || i.dados.tipo !== "pesagem_leite") continue;
+    for (const p of i.dados.pesagens) {
+      const chave = `${p.vaca_id}|${i.dados.data}`;
+      const dia = dias.get(chave) || { a: p.vaca_id, d: i.dados.data, o1: null, o2: null, o3: null, total: null };
+      if (i.dados.ordenha) dia[`o${i.dados.ordenha}`] = p.litros;
+      else dia.total = p.litros;
+      dia.pendente = true;
+      dias.set(chave, dia);
+    }
+  }
+  return [...dias.values()].map((x) => ({ ...x, t: x.total ?? [x.o1, x.o2, x.o3].reduce((s, v) => s + Number(v || 0), 0) }));
+}
+
+async function desenharControleLeite() {
+  const select = $("leiteDia");
+  const leite = await leiteDoAparelho();
+  const datas = [...new Set(leite.map((x) => x.d))].sort().reverse();
+  if (!datas.length) {
+    select.innerHTML = "";
+    $("leiteDiaResumo").innerHTML = `<p class="animal-cat">${copiaHistorico ? "Nenhuma pesagem de leite no último ano." : navigator.onLine ? "Baixando..." : "📴 Ainda não baixado neste aparelho."}</p>`;
+    for (const id of ["leiteDiaTabela", "leiteSemPesar", "leiteEvolucao"]) $(id).innerHTML = "";
+    return;
+  }
+  const antes = select.value;
+  select.innerHTML = datas.map((d) => `<option value="${d}">${dataBr(d)}</option>`).join("");
+  select.value = datas.includes(antes) ? antes : datas[0];
+  const dia = select.value;
+
+  const nome = new Map((copiaRebanho?.valor.animais || []).map((a) => [a.animal_id, rotulo(a)]));
+  const n = (v) => (v == null ? "" : numBr(v));
+  const doDia = leite.filter((x) => x.d === dia).sort((a, b) => b.t - a.t);
+  const total = doDia.reduce((s, x) => s + x.t, 0);
+  const pendentes = doDia.filter((x) => x.pendente).length;
+  $("leiteDiaResumo").innerHTML = `<div class="rebanho-numeros">
+      <div><b>${doDia.length}</b><span>vacas pesadas</span></div>
+      <div><b>${numBr(total)} L</b><span>total do dia</span></div>
+      <div><b>${numBr(total / doDia.length)} L</b><span>média por vaca</span></div>
+    </div>${pendentes ? `<p class="animal-cat">⏳ ${pendentes} vaca(s) com pesagem esperando para subir.</p>` : ""}`;
+
+  // cada vaca: ordenhas, total, comparação com a pesagem anterior e com a média dos 30 dias antes
+  const limite30 = new Date(new Date(dia + "T12:00:00").getTime() - 30 * 86400000).toISOString().slice(0, 10);
+  const linhas = doDia.map((x) => {
+    const anteriores = leite.filter((y) => y.a === x.a && y.d < dia).sort((a, b) => (a.d < b.d ? 1 : -1));
+    const ant = anteriores[0];
+    const ult30 = anteriores.filter((y) => y.d >= limite30);
+    const media30 = ult30.length ? ult30.reduce((s, y) => s + y.t, 0) / ult30.length : null;
+    let variacao = "";
+    if (ant && ant.t > 0) {
+      const pct = Math.round(((x.t - ant.t) / ant.t) * 100);
+      variacao = `<span class="${pct <= -20 ? "negativo" : ""}">${pct > 0 ? "▲" : pct < 0 ? "▼" : "="} ${Math.abs(pct)}%</span>`;
+    }
+    return `<tr class="${x.pendente ? "pendente" : ""}"><td>${x.pendente ? "⏳ " : ""}${escapar(nome.get(x.a) || `nº ${x.a}`)}${carenciasHoje.get(x.a)?.leite ? " 💊" : ""}</td>
+      <td>${n(x.o1)}</td><td>${n(x.o2)}</td><td>${n(x.o3)}</td><td><b>${n(x.t)}</b></td><td>${variacao}</td><td>${n(media30)}</td></tr>`;
+  });
+  $("leiteDiaTabela").innerHTML = `<table class="leite-tabela">
+      <tr><th>Vaca</th><th>1ª</th><th>2ª</th><th>3ª</th><th>Total</th><th>× anterior</th><th>Média 30 d</th></tr>
+      ${linhas.join("")}</table>
+    <p class="animal-cat">"× anterior" compara com a pesagem anterior da vaca; ▼ em vermelho = caiu 20% ou mais. 💊 = leite em carência hoje.</p>`;
+
+  // vacas em lactação (hoje, pela cópia) sem pesagem neste dia
+  const pesadas = new Set(doDia.map((x) => x.a));
+  const sem = (copiaRebanho?.valor.animais || []).filter((a) => a.categoria === "vaca_lactacao" && !pesadas.has(a.animal_id));
+  $("leiteSemPesar").innerHTML = sem.length
+    ? `<p class="animal-alerta">⚠️ Sem pesagem neste dia (${sem.length}): ${sem.map((a) => escapar(rotulo(a))).join(", ")}</p>`
+    : `<p class="animal-cat">✅ Todas as vacas em lactação foram pesadas neste dia.</p>`;
+
+  // evolução do rebanho: os últimos 15 controles
+  $("leiteEvolucao").innerHTML = `<table class="leite-tabela"><tr><th>Dia</th><th>Vacas</th><th>Total</th><th>Média/vaca</th></tr>
+    ${datas.slice(0, 15).map((d) => {
+      const doD = leite.filter((x) => x.d === d);
+      const tot = doD.reduce((s, x) => s + x.t, 0);
+      return `<tr><td>${dataBr(d)}</td><td>${doD.length}</td><td>${numBr(tot)}</td><td>${numBr(tot / doD.length)}</td></tr>`;
+    }).join("")}</table>`;
+}
+$("leiteDia").addEventListener("change", desenharControleLeite);
 
 // ---------- Lançar no rebanho: cobertura, diagnóstico, parto/aborto, secagem, saída ----------
 // Mesmos eventos do WhatsApp (lancar_rebanho_evento, script 49): o banco confere as regras ao subir.

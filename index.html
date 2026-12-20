@@ -960,6 +960,20 @@
           <p id="okLeite" class="aviso ok" hidden></p>
           <button type="submit" class="primario">Lançar</button>
         </form>
+        <div id="fazendaLeite" class="cartao" hidden>
+          <strong>📊 Controle leiteiro</strong>
+          <label class="campo">
+            <span>Dia do controle</span>
+            <select id="leiteDia"></select>
+          </label>
+          <div id="leiteDiaResumo"></div>
+          <div id="leiteDiaTabela"></div>
+          <div id="leiteSemPesar"></div>
+          <details class="manejo">
+            <summary><strong>📈 Últimos controles do rebanho</strong></summary>
+            <div id="leiteEvolucao"></div>
+          </details>
+        </div>
         <form id="formEvento" class="cartao" novalidate hidden>
           <strong>📝 Lançar no rebanho</strong>
           <label class="campo">

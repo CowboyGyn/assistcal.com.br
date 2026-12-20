@@ -756,6 +756,10 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 .manejo summary { cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
 .manejo-n { font-weight: bold; min-width: 1.8em; text-align: center; border-radius: 999px; background: var(--superficie); }
 .manejo-item { display: grid; width: 100%; text-align: left; gap: 2px; padding: 6px 0; background: none; border: 0; border-top: 1px solid var(--borda); color: inherit; font: inherit; cursor: pointer; }
+.leite-tabela { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-top: 6px; }
+.leite-tabela th, .leite-tabela td { padding: 4px 3px; text-align: right; border-bottom: 1px solid var(--borda); }
+.leite-tabela th:first-child, .leite-tabela td:first-child { text-align: left; }
+.leite-tabela .pendente td { font-style: italic; opacity: 0.8; }
 .ficha-leite { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
 .ficha-leite th, .ficha-leite td { padding: 3px 4px; text-align: right; border-bottom: 1px solid var(--borda); }
 .ficha-leite th:first-child, .ficha-leite td:first-child { text-align: left; }
