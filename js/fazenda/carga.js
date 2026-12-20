@@ -25,7 +25,7 @@ export async function baixarRebanho(fazenda) {
 
 // Despesas pendentes (com os itens e quem lançou) + contas financeiras ativas (para as parcelas).
 export async function baixarDespesas(fazenda) {
-  const [despesas, contas] = await Promise.all([
+  const [despesas, contas, financeiro] = await Promise.all([
     consultar("despesas", {
       select:
         "id,fornecedor_nome,numero_nota,data_emissao,valor_total,origem,alertas,observacoes_ia,lancado_em," +
@@ -36,8 +36,9 @@ export async function baixarDespesas(fazenda) {
       order: "id",
     }),
     consultar("contas_financeiras", { select: "id,nome,tipo", fazenda_id: `eq.${fazenda}`, ativa: "eq.true", order: "id" }),
+    chamar("ve_financeiro", { p_fazenda_id: fazenda }), // true = pode aprovar/rejeitar
   ]);
-  const dados = { despesas, contas };
+  const dados = { despesas, contas, financeiro: financeiro === true };
   await guardar(fazenda, "despesas", dados);
   return dados;
 }

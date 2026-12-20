@@ -6,6 +6,7 @@ import { ler, apagarTudo, lerFila } from "../fazenda/local.js";
 import { lancar, sincronizar, descartar, jaViNovidades } from "../fazenda/sincronizar.js";
 import { GERAL } from "../fazenda/carga.js";
 import { calcularDre, mesesDoDre } from "../fazenda/dre.js";
+import { montarParcelas } from "../fazenda/parcelas.js";
 
 const CHAVE_PERFIL = "minha-fazenda:perfil"; // { nome, fazendas: [{id, nome}], em }
 const CHAVE_ESCOLHIDA = "minha-fazenda:fazenda"; // id da fazenda escolhida
@@ -228,7 +229,7 @@ async function desenharTudo(fazenda) {
   desenharNovidades(novidades?.valor || []);
   desenharRebanho(rebanho);
   preencherVacas(rebanho);
-  desenharDespesas(despesas, plano, cadastros);
+  await desenharDespesas(despesas, plano, cadastros);
   desenharGerencial(gerencial);
 }
 
@@ -313,34 +314,183 @@ $("gerencialMes").addEventListener("change", desenharDre);
 const brl = (v) => Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const ORIGEM = { whatsapp: "WhatsApp", audio: "áudio", texto: "texto", foto: "foto", manual: "manual", extrato: "extrato" };
 
-function desenharDespesas(copia, plano, cadastros) {
+const FORMAS = ["pix", "boleto", "dinheiro", "transferencia", "cartao", "debito_automatico", "desconto_leite", "cheque", "outro"];
+const NOME_FORMA = { transferencia: "transferência", cartao: "cartão", debito_automatico: "débito automático", desconto_leite: "desconto no leite" };
+let despesaAberta = null; // nº da despesa com a revisão aberta
+let copiaDespesas = null; // { despesas, contas, financeiro, plano, centros } da última vez que desenhou
+
+async function desenharDespesas(copia, plano, cadastros) {
   const situacao = $("despesasSituacao");
   if (!copia) {
     situacao.textContent = navigator.onLine ? "Baixando..." : "📴 Ainda não baixadas neste aparelho.";
     $("despesasLista").innerHTML = "";
   } else {
-    const { despesas } = copia.valor;
+    const { despesas, contas, financeiro } = copia.valor;
+    copiaDespesas = { despesas, contas, financeiro, plano: plano?.valor.plano || [], centros: plano?.valor.centros || [] };
+    // o que já está na fila para cada despesa (aprovação/rejeição esperando subir)
+    const naFila = {};
+    for (const i of await minhaFila()) {
+      if (i.situacao === "pendente" && i.operacao.startsWith("despesa_")) naFila[i.dados.despesa_id] = i.operacao;
+    }
+    if (despesaAberta && (!despesas.some((d) => d.id === despesaAberta) || naFila[despesaAberta])) despesaAberta = null;
     const total = despesas.reduce((s, d) => s + Number(d.valor_total), 0);
     situacao.textContent = despesas.length
       ? `${despesas.length} pendente(s), total R$ ${brl(total)} · cópia de ${quando(copia.em)}`
       : `Nenhuma despesa pendente 🎉 · cópia de ${quando(copia.em)}`;
+    // revisão aberta no meio do preenchimento: não redesenha a lista (a sincronização automática apagaria as escolhas)
+    if (despesaAberta && document.querySelector(`form.revisar[data-despesa="${despesaAberta}"]`)) return desenharResumoCadastros(copia, plano, cadastros);
     $("despesasLista").innerHTML = despesas
       .map((d) => {
         // despesa sem nota (áudio/texto) não tem fornecedor: mostra o item
         const nome = d.fornecedor_nome || d.despesa_itens.map((i) => i.descricao).join(", ") || "(sem descrição)";
         const quem = [d.lancado?.nome, ORIGEM[d.origem] || d.origem, dataBr(d.data_emissao)].filter(Boolean).join(" · ");
         const alertas = (d.alertas || []).map((x) => `<p class="animal-alerta">⚠️ ${escapar(x)}</p>`).join("");
+        let acao = "";
+        if (naFila[d.id]) {
+          acao = `<p class="animal-cat">⏳ ${naFila[d.id] === "despesa_aprovar" ? "Aprovação" : "Rejeição"} esperando para subir.</p>`;
+        } else if (financeiro) {
+          acao = despesaAberta === d.id
+            ? formRevisar(d)
+            : `<button type="button" class="link" data-revisar="${d.id}">Revisar e aprovar</button>`;
+        }
         return `<div class="animal">
           <div class="animal-linha"><strong>nº ${d.id} ${escapar(nome)}</strong><span>R$ ${brl(d.valor_total)}</span></div>
-          <span class="animal-cat">${escapar(quem)} · ${d.despesa_itens.length} item(ns)</span>${alertas}
+          <span class="animal-cat">${escapar(quem)} · ${d.despesa_itens.length} item(ns)</span>${alertas}${acao}
         </div>`;
       })
       .join("");
+    if (despesaAberta) desenharParcelas(document.querySelector(`form[data-despesa="${despesaAberta}"]`));
   }
+  desenharResumoCadastros(copia, plano, cadastros);
+}
+
+function desenharResumoCadastros(copia, plano, cadastros) {
   const p = plano?.valor, c = cadastros?.valor;
   $("cadastrosResumo").textContent = p && c
     ? `No aparelho: ${p.plano.length} contas, ${p.centros.length} centros, ${c.touros.length} touro(s), ${c.motivos.length} motivos de saída, ${copia?.valor.contas.length ?? 0} conta(s) financeira(s).`
     : "";
+}
+
+// Formulário de revisão (itens com conta/centro + parcelas + aprovar/rejeitar). Só para o financeiro.
+function formRevisar(d) {
+  const { plano, centros, contas } = copiaDespesas;
+  const opcoes = (lista, atual, rotulo, vazio) =>
+    `<option value="">${vazio}</option>` +
+    lista.map((x) => `<option value="${x.id}"${x.id === atual ? " selected" : ""}>${escapar(rotulo(x))}</option>`).join("");
+  const contasDespesa = plano.filter((c) => c.tipo === "despesa");
+  const legenda = (d.observacoes_ia || "").startsWith("Legenda de quem mandou")
+    ? `<p class="animal-cat">📝 ${escapar(d.observacoes_ia.split(" | ")[0])}</p>` : "";
+  const itens = d.despesa_itens
+    .map((i) => `<div class="item-revisar">
+        <strong>${escapar(i.descricao || "(item)")}</strong>
+        <span class="animal-cat">${i.quantidade ? `${numBr(i.quantidade)} ${escapar(i.unidade || "")} · ` : ""}R$ ${brl(i.valor)}${i.sugerido_pela_ia ? " · conta sugerida pela IA" : ""}</span>
+        <label class="campo"><span>Conta</span><select name="conta-${i.id}">${opcoes(contasDespesa, i.conta_id, (c) => `${c.codigo} ${c.nome}`, "— escolha a conta —")}</select></label>
+        <label class="campo"><span>Centro</span><select name="centro-${i.id}">${opcoes(centros, i.centro_custo_id, (c) => c.nome, "— escolha o centro —")}</select></label>
+      </div>`)
+    .join("");
+  return `<form class="revisar" data-despesa="${d.id}" novalidate>
+      ${legenda}${itens}
+      <strong>Parcelas</strong>
+      <div class="revisar-linha">
+        <label class="campo"><span>Quantas</span><input name="qtd" type="number" min="1" max="60" value="1" inputmode="numeric"></label>
+        <label class="campo"><span>1º vencimento</span><input name="primeiro" type="date" value="${hojeIso()}"></label>
+      </div>
+      ${contas.length
+        ? `<label class="campo"><span>Conta prevista (opcional)</span><select name="conta_prevista">${opcoes(contas, null, (c) => c.nome, "nenhuma")}</select></label>`
+        : `<p class="animal-cat">Conta prevista: esta fazenda não tem conta financeira cadastrada (dá para aprovar sem).</p>`}
+      <label class="campo"><span>Forma (opcional)</span><select name="forma"><option value="">nenhuma</option>${FORMAS.map((f) => `<option value="${f}">${NOME_FORMA[f] || f}</option>`).join("")}</select></label>
+      <div class="parcelas-lista"></div>
+      <button type="submit" class="primario">✅ Aprovar</button>
+      <label class="campo"><span>Motivo (para rejeitar)</span><input name="motivo" type="text" maxlength="300" placeholder="ex.: nota repetida"></label>
+      <button type="button" class="secundario" data-rejeitar="${d.id}">❌ Rejeitar</button>
+      <p class="erro erro-form" role="alert"></p>
+      <button type="button" class="link" data-fechar="1">Fechar sem decidir</button>
+    </form>`;
+}
+
+// Lista das parcelas (data de cada uma pode ser trocada; o valor é dividido igual).
+function desenharParcelas(form) {
+  if (!form) return;
+  const d = copiaDespesas.despesas.find((x) => x.id === Number(form.dataset.despesa));
+  const qtd = Math.min(60, Math.max(1, parseInt(form.qtd.value, 10) || 1));
+  const primeiro = form.primeiro.value || hojeIso();
+  form.querySelector(".parcelas-lista").innerHTML = montarParcelas(d.valor_total, qtd, primeiro)
+    .map((p, n) => `<label class="parcela"><span>${n + 1})</span>
+        <input type="date" name="venc-${n}" value="${p.vencimento}" data-valor="${p.valor}">
+        <span>R$ ${brl(p.valor)}</span></label>`)
+    .join("");
+}
+
+const listaDespesas = $("despesasLista");
+listaDespesas.addEventListener("click", async (e) => {
+  const abrir = e.target.dataset?.revisar;
+  if (abrir) {
+    despesaAberta = Number(abrir);
+    await desenharTudo(fazendaDoRebanho);
+    return;
+  }
+  if (e.target.dataset?.fechar) {
+    const id = despesaAberta;
+    despesaAberta = null;
+    await desenharTudo(fazendaDoRebanho);
+    // o formulário some e a página encolhe: leva a despesa para o alto da tela,
+    // senão o "Revisar" dela cai embaixo do dedo e um 2º toque abre de novo
+    document.querySelector(`[data-revisar="${id}"]`)?.closest(".animal")?.scrollIntoView({ block: "start" });
+    return;
+  }
+  const rejeitar = e.target.dataset?.rejeitar;
+  if (rejeitar) {
+    const form = e.target.closest("form");
+    const motivo = form.motivo.value.trim();
+    const erro = form.querySelector(".erro-form");
+    if (!motivo) {
+      erro.textContent = "Escreva o motivo da rejeição.";
+      form.motivo.focus();
+      return;
+    }
+    if (!confirm(`Rejeitar a despesa nº ${rejeitar}?`)) return;
+    await decidir("despesa_rejeitar", { despesa_id: Number(rejeitar), motivo }, `❌ Rejeitar despesa nº ${rejeitar}: ${motivo}`);
+  }
+});
+
+listaDespesas.addEventListener("input", (e) => {
+  if (e.target.name === "qtd" || e.target.name === "primeiro") desenharParcelas(e.target.closest("form"));
+});
+
+listaDespesas.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const erro = form.querySelector(".erro-form");
+  const d = copiaDespesas.despesas.find((x) => x.id === Number(form.dataset.despesa));
+  const itens = d.despesa_itens.map((i) => ({
+    id: i.id,
+    conta_id: Number(form[`conta-${i.id}`].value) || null,
+    centro_custo_id: Number(form[`centro-${i.id}`].value) || null,
+  }));
+  if (itens.some((i) => !i.conta_id || !i.centro_custo_id)) {
+    erro.textContent = "Escolha a conta e o centro de todos os itens.";
+    return;
+  }
+  const datas = [...form.querySelectorAll(".parcelas-lista input")];
+  if (datas.some((x) => !x.value)) {
+    erro.textContent = "Preencha o vencimento de todas as parcelas.";
+    return;
+  }
+  const contaPrevista = Number(form.conta_prevista?.value) || null;
+  const forma = form.forma.value || null;
+  const parcelas = datas.map((x) => ({ vencimento: x.value, valor: Number(x.dataset.valor), conta_id: contaPrevista, forma }));
+  const nome = d.fornecedor_nome || d.despesa_itens.map((i) => i.descricao).join(", ");
+  await decidir("despesa_aprovar", { despesa_id: d.id, itens, parcelas },
+    `✅ Aprovar despesa nº ${d.id} ${nome}: R$ ${brl(d.valor_total)} em ${parcelas.length} parcela(s)`);
+});
+
+// Aprovar/rejeitar entra na fila (funciona sem internet) e sobe na hora se houver internet.
+async function decidir(operacao, dados, resumo) {
+  const fazenda = fazendaDoRebanho;
+  await lancar(fazenda, operacao, dados, resumo);
+  despesaAberta = null;
+  await desenharTudo(fazenda);
+  if (navigator.onLine) await atualizarRebanho(fazenda);
 }
 
 function desenharRebanho(copia) {
