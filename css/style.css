@@ -762,6 +762,9 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 .revisar { display: grid; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--borda); }
 .item-revisar { display: grid; gap: 6px; padding: 8px; border-radius: 8px; background: var(--superficie); }
 .revisar-linha { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+.despesa-itens { display: grid; gap: 8px; }
+.item-cabeca { display: flex; justify-content: space-between; align-items: center; }
+.despesa-total { font-weight: bold; margin: 4px 0; }
 .parcelas-lista { display: grid; gap: 6px; }
 .parcela { display: grid; grid-template-columns: 2em 1fr auto; gap: 8px; align-items: center; }
 .revisar .erro:empty { display: none; }

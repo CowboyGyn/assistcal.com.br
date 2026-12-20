@@ -177,6 +177,7 @@ async function carregarRebanho(fazenda) {
   $("formLeite").hidden = !fazenda;
   $("formEvento").hidden = !fazenda;
   $("formSanidade").hidden = !fazenda;
+  $("formDespesa").hidden = !fazenda;
   $("fazendaRebanho").hidden = !fazenda;
   $("fazendaDespesas").hidden = !fazenda;
   $("fazendaGerencial").hidden = !fazenda;
@@ -233,6 +234,7 @@ async function desenharTudo(fazenda) {
   preencherVacas(rebanho);
   preencherEvento(rebanho, cadastros);
   preencherSanidade(rebanho, cadastros);
+  preencherDespesa(plano);
   await desenharDespesas(despesas, plano, cadastros);
   desenharGerencial(gerencial);
 }
@@ -316,7 +318,7 @@ function desenharDre() {
 $("gerencialMes").addEventListener("change", desenharDre);
 
 const brl = (v) => Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const ORIGEM = { whatsapp: "WhatsApp", audio: "áudio", texto: "texto", foto: "foto", manual: "manual", extrato: "extrato" };
+const ORIGEM = { whatsapp: "WhatsApp", audio: "áudio", texto: "texto", foto: "foto", manual: "manual", extrato: "extrato", app: "app" };
 
 const FORMAS = ["pix", "boleto", "dinheiro", "transferencia", "cartao", "debito_automatico", "desconto_leite", "cheque", "outro"];
 const NOME_FORMA = { transferencia: "transferência", cartao: "cartão", debito_automatico: "débito automático", desconto_leite: "desconto no leite" };
@@ -334,7 +336,7 @@ async function desenharDespesas(copia, plano, cadastros) {
     // o que já está na fila para cada despesa (aprovação/rejeição esperando subir)
     const naFila = {};
     for (const i of await minhaFila()) {
-      if (i.situacao === "pendente" && i.operacao.startsWith("despesa_")) naFila[i.dados.despesa_id] = i.operacao;
+      if (i.situacao === "pendente" && (i.operacao === "despesa_aprovar" || i.operacao === "despesa_rejeitar")) naFila[i.dados.despesa_id] = i.operacao;
     }
     if (despesaAberta && (!despesas.some((d) => d.id === despesaAberta) || naFila[despesaAberta])) despesaAberta = null;
     const total = despesas.reduce((s, d) => s + Number(d.valor_total), 0);
@@ -497,6 +499,148 @@ async function decidir(operacao, dados, resumo) {
   if (navigator.onLine) await atualizarRebanho(fazenda);
 }
 
+// ---------- Lançar despesa sem nota (script 54: operação despesa_nova) ----------
+// Sempre entra PENDENTE; o total é a soma dos itens (o banco soma de novo e confere).
+const formDespesa = $("formDespesa");
+const itensDespesa = formDespesa.querySelector(".despesa-itens");
+let listasDespesa = { contas: [], centros: [] };
+
+const opcoesDe = (lista, rotuloDe, vazio, atual) =>
+  `<option value="">${vazio}</option>` +
+  lista.map((x) => `<option value="${x.id}"${String(x.id) === String(atual) ? " selected" : ""}>${escapar(rotuloDe(x))}</option>`).join("");
+const opcoesConta = (atual) => opcoesDe(listasDespesa.contas, (c) => `${c.codigo} ${c.nome}`, "— o financeiro escolhe —", atual);
+const opcoesCentro = (atual) => opcoesDe(listasDespesa.centros, (c) => c.nome, "— o financeiro escolhe —", atual);
+
+// "1.234,56", "150,5", "R$ 80" ou "80.25" -> número (null = vazio, NaN = não é número)
+function lerValor(texto) {
+  let t = (texto || "").replace(/R\$|\s/g, "");
+  if (!t) return null;
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+  const v = Number(t);
+  return Number.isFinite(v) ? v : NaN;
+}
+
+function preencherDespesa(plano) {
+  const p = plano?.valor;
+  listasDespesa = { contas: (p?.plano || []).filter((c) => c.tipo === "despesa"), centros: p?.centros || [] };
+  const f = formDespesa.elements;
+  if (!f.forma.options.length) {
+    f.forma.innerHTML = `<option value="">não sei</option>` + FORMAS.map((x) => `<option value="${x}">${NOME_FORMA[x] || x}</option>`).join("");
+  }
+  if (!f.data.value) f.data.value = hojeIso();
+  f.data.max = hojeIso();
+  if (!itensDespesa.children.length) {
+    novoItemDespesa();
+  } else {
+    // o plano pode ter chegado depois (1ª carga): refaz as listas sem perder a escolha
+    for (const item of itensDespesa.children) {
+      item.querySelector("[name=conta]").innerHTML = opcoesConta(item.querySelector("[name=conta]").value);
+      item.querySelector("[name=centro]").innerHTML = opcoesCentro(item.querySelector("[name=centro]").value);
+    }
+  }
+  somarDespesa();
+}
+
+function novoItemDespesa() {
+  const anterior = itensDespesa.lastElementChild;
+  const centro = anterior?.querySelector("[name=centro]").value || ""; // o centro costuma ser o mesmo do item de cima
+  const div = document.createElement("div");
+  div.className = "item-revisar";
+  div.innerHTML = `<div class="item-cabeca"><strong class="item-numero"></strong>
+      <button type="button" class="link" data-tirar-item="1">remover</button></div>
+    <label class="campo"><span>O que foi comprado ou pago</span><input name="descricao" type="text" maxlength="200" autocomplete="off" placeholder="ex.: sal mineral 2 sacos"></label>
+    <label class="campo"><span>Valor (R$)</span><input name="valor" type="text" inputmode="decimal" autocomplete="off" placeholder="ex.: 150,00"></label>
+    <label class="campo"><span>Conta</span><select name="conta">${opcoesConta("")}</select></label>
+    <label class="campo"><span>Centro</span><select name="centro">${opcoesCentro(centro)}</select></label>`;
+  itensDespesa.append(div);
+  numerarItens();
+  return div;
+}
+
+function numerarItens() {
+  const itens = [...itensDespesa.children];
+  itens.forEach((item, n) => {
+    item.querySelector(".item-numero").textContent = `Item ${n + 1}`;
+    item.querySelector("[data-tirar-item]").hidden = itens.length === 1;
+  });
+}
+
+function somarDespesa() {
+  const centavos = [...itensDespesa.querySelectorAll("[name=valor]")]
+    .map((x) => lerValor(x.value))
+    .reduce((s, v) => s + (v > 0 ? Math.round(v * 100) : 0), 0);
+  formDespesa.querySelector(".despesa-total").textContent = `Total: R$ ${brl(centavos / 100)}`;
+}
+
+formDespesa.addEventListener("click", (e) => {
+  if (e.target.dataset?.maisItem) {
+    novoItemDespesa().querySelector("[name=descricao]").focus();
+  } else if (e.target.dataset?.tirarItem) {
+    e.target.closest(".item-revisar").remove();
+    numerarItens();
+    somarDespesa();
+  }
+});
+formDespesa.addEventListener("input", (e) => {
+  if (e.target.name === "valor") somarDespesa();
+});
+
+formDespesa.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const erro = $("erroDespesa");
+  const ok = $("okDespesa");
+  ok.hidden = true;
+  const f = formDespesa.elements;
+  const itens = [];
+  let problema = "";
+  if (!f.data.value) problema = "Informe a data.";
+  else if (f.data.value > hojeIso()) problema = "A data não pode ser no futuro.";
+  [...itensDespesa.children].forEach((item, n) => {
+    if (problema) return;
+    const descricao = item.querySelector("[name=descricao]").value.trim();
+    const valor = lerValor(item.querySelector("[name=valor]").value);
+    if (!descricao) problema = `Item ${n + 1}: escreva o que foi comprado ou pago.`;
+    else if (valor === null || Number.isNaN(valor) || valor <= 0) problema = `Item ${n + 1}: valor em reais, maior que zero (ex.: 150,00).`;
+    else if (Math.abs(valor * 100 - Math.round(valor * 100)) > 1e-6) problema = `Item ${n + 1}: no máximo 2 casas depois da vírgula.`;
+    else itens.push({
+      descricao,
+      valor: Math.round(valor * 100) / 100,
+      conta_id: Number(item.querySelector("[name=conta]").value) || null,
+      centro_custo_id: Number(item.querySelector("[name=centro]").value) || null,
+    });
+  });
+  if (problema) {
+    erro.textContent = problema;
+    erro.hidden = false;
+    return;
+  }
+  erro.hidden = true;
+  const total = itens.reduce((s, i) => s + Math.round(i.valor * 100), 0) / 100;
+  const fornecedor = f.fornecedor.value.trim();
+  const nome = fornecedor || itens.map((i) => i.descricao).join(", ");
+  const resumo = `🧾 Despesa ${nome}: R$ ${brl(total)} em ${dataBr(f.data.value)} (${itens.length} item(ns))`;
+  await lancar(fazendaDoRebanho, "despesa_nova", {
+    data_emissao: f.data.value,
+    fornecedor_nome: fornecedor || null,
+    forma_pagamento: f.forma.value || null,
+    observacao: f.observacao.value.trim() || null,
+    itens,
+  }, resumo);
+  // próxima despesa: mantém data e forma; limpa o resto
+  f.fornecedor.value = "";
+  f.observacao.value = "";
+  itensDespesa.innerHTML = "";
+  novoItemDespesa();
+  somarDespesa();
+  ok.textContent = navigator.onLine ? "Na fila: enviando..." : "📴 Guardada no aparelho: sobe quando a internet voltar.";
+  ok.hidden = false;
+  await desenharFila();
+  if (navigator.onLine) {
+    await atualizarRebanho(fazendaDoRebanho);
+    ok.hidden = true; // o resultado aparece no quadro 🔄 Sincronização
+  }
+});
+
 // Carência (script 52) que ainda vale HOJE (a cópia pode ser de dias atrás: confere a data aqui).
 let carenciasHoje = new Map(); // animal_id -> {leite, carne, produtos}
 function lerCarencias(copia) {
@@ -597,7 +741,8 @@ function mostrarResultado(r) {
   const linhas = [
     ...r.enviados.map(({ item, resposta }) => {
       const alertas = (resposta.alertas || []).flat().filter(Boolean);
-      return `<p class="aviso ok">✅ Gravado: ${escapar(item.resumo)}${alertas.map((a) => `<br>⚠️ ${escapar(a)}`).join("")}</p>`;
+      const numero = item.operacao === "despesa_nova" && resposta.despesa_id ? ` → despesa nº ${resposta.despesa_id}` : "";
+      return `<p class="aviso ok">✅ Gravado: ${escapar(item.resumo)}${numero}${alertas.map((a) => `<br>⚠️ ${escapar(a)}`).join("")}</p>`;
     }),
     ...r.recusados.map(({ item, erro }) => `<p class="aviso atencao">❌ ${escapar(item.resumo)}: ${escapar(erro)}</p>`),
   ];

@@ -1162,6 +1162,34 @@
           <div id="rebanhoResumo"></div>
           <div id="rebanhoLista" class="rebanho-lista"></div>
         </div>
+        <form id="formDespesa" class="cartao" novalidate hidden>
+          <strong>🧾 Lançar despesa sem nota</strong>
+          <p class="login-texto">Entra <b>pendente</b>: o financeiro confere e aprova. Não sabe a conta ou o centro? Deixe "o financeiro escolhe".</p>
+          <div class="revisar-linha">
+            <label class="campo">
+              <span>Data</span>
+              <input name="data" type="date" required>
+            </label>
+            <label class="campo">
+              <span>Forma (opcional)</span>
+              <select name="forma"></select>
+            </label>
+          </div>
+          <label class="campo">
+            <span>De quem comprou ou a quem pagou (opcional)</span>
+            <input name="fornecedor" type="text" maxlength="120" autocomplete="off" placeholder="ex.: Armazém do João">
+          </label>
+          <div class="despesa-itens"></div>
+          <button type="button" class="secundario" data-mais-item="1">➕ Mais um item</button>
+          <p class="despesa-total"></p>
+          <label class="campo">
+            <span>Observação (opcional)</span>
+            <input name="observacao" type="text" maxlength="300" autocomplete="off">
+          </label>
+          <p id="erroDespesa" class="erro" role="alert" hidden></p>
+          <p id="okDespesa" class="aviso ok" hidden></p>
+          <button type="submit" class="primario">Lançar despesa</button>
+        </form>
         <div id="fazendaDespesas" class="cartao" hidden>
           <strong>💰 Despesas pendentes</strong>
           <p id="despesasSituacao" class="login-texto"></p>
