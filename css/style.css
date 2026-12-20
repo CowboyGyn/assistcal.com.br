@@ -765,3 +765,11 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 .parcelas-lista { display: grid; gap: 6px; }
 .parcela { display: grid; grid-template-columns: 2em 1fr auto; gap: 8px; align-items: center; }
 .revisar .erro:empty { display: none; }
+
+/* Minha Fazenda: lançar no rebanho */
+#formEvento .evento-campos { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+#formEvento .evento-campos[hidden], #formEvento [hidden] { display: none; }
+#formEvento .cria { display: grid; gap: 8px; padding: 8px; border-radius: 8px; background: var(--superficie); }
+#formEvento .marcar { display: flex; align-items: center; gap: 8px; }
+#formEvento .marcar { justify-content: flex-start; }
+#formEvento .marcar input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; flex: none; }

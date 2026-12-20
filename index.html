@@ -960,6 +960,99 @@
           <p id="okLeite" class="aviso ok" hidden></p>
           <button type="submit" class="primario">Lançar</button>
         </form>
+        <form id="formEvento" class="cartao" novalidate hidden>
+          <strong>📝 Lançar no rebanho</strong>
+          <label class="campo">
+            <span>O que aconteceu?</span>
+            <select name="tipo">
+              <option value="cobertura">💉 Cobertura (IA, IATF, monta, TE)</option>
+              <option value="diagnostico">🔎 Diagnóstico de gestação</option>
+              <option value="parto">🍼 Parto</option>
+              <option value="aborto">⚠️ Aborto</option>
+              <option value="secagem">🛑 Secagem</option>
+              <option value="saida">🚪 Saída (venda, descarte, morte...)</option>
+            </select>
+          </label>
+          <label class="campo">
+            <span id="eventoAnimalTitulo">Animal</span>
+            <select name="animal"></select>
+          </label>
+          <label class="campo">
+            <span>Data</span>
+            <input name="data" type="date">
+          </label>
+
+          <fieldset class="evento-campos" data-para="cobertura">
+            <label class="campo"><span>Tipo</span>
+              <select name="tipo_cobertura">
+                <option value="ia">IA (inseminação)</option>
+                <option value="iatf">IATF</option>
+                <option value="monta">Monta natural</option>
+                <option value="te">TE / FIV (embrião)</option>
+              </select>
+            </label>
+            <label class="campo"><span>Touro</span><select name="touro"></select></label>
+            <label class="campo" data-touro-texto hidden><span>Nome do touro (sem cadastro)</span><input name="touro_texto" type="text" maxlength="80"></label>
+            <label class="marcar" data-sexado><input name="sexado" type="checkbox"> Sêmen sexado</label>
+            <label class="campo"><span>Inseminador (opcional)</span><input name="inseminador" type="text" maxlength="80"></label>
+          </fieldset>
+
+          <fieldset class="evento-campos" data-para="diagnostico">
+            <label class="campo"><span>Resultado</span>
+              <select name="resultado"><option value="">Escolha</option><option value="positivo">🤰 Positivo (prenhe)</option><option value="negativo">Negativo (vazia)</option></select>
+            </label>
+            <label class="campo"><span>Método (opcional)</span>
+              <select name="metodo"><option value="">—</option><option value="ultrassom">Ultrassom</option><option value="toque">Toque</option><option value="outro">Outro</option></select>
+            </label>
+          </fieldset>
+
+          <fieldset class="evento-campos" data-para="parto">
+            <div class="cria" data-cria="1">
+              <strong>Cria</strong>
+              <label class="campo"><span>Sexo</span><select name="sexo1"><option value="">Escolha</option><option value="femea">Fêmea</option><option value="macho">Macho</option></select></label>
+              <label class="campo"><span>Como nasceu</span><select name="situacao1"><option value="">Escolha</option><option value="viva">Viva</option><option value="natimorta">Natimorta</option><option value="morreu_48h">Morreu nas primeiras 48 h</option></select></label>
+              <label class="campo"><span>Nome ou brinco (opcional)</span><input name="nome1" type="text" maxlength="60"></label>
+            </div>
+            <label class="marcar"><input name="gemeos" type="checkbox"> Gêmeos</label>
+            <div class="cria" data-cria="2" hidden>
+              <strong>2ª cria</strong>
+              <label class="campo"><span>Sexo</span><select name="sexo2"><option value="">Escolha</option><option value="femea">Fêmea</option><option value="macho">Macho</option></select></label>
+              <label class="campo"><span>Como nasceu</span><select name="situacao2"><option value="">Escolha</option><option value="viva">Viva</option><option value="natimorta">Natimorta</option><option value="morreu_48h">Morreu nas primeiras 48 h</option></select></label>
+              <label class="campo"><span>Nome ou brinco (opcional)</span><input name="nome2" type="text" maxlength="60"></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="evento-campos" data-para="secagem">
+            <label class="campo"><span>Motivo</span>
+              <select name="motivo_secagem">
+                <option value="programada">Programada (fim da lactação)</option>
+                <option value="baixa_producao">Baixa produção</option>
+                <option value="saude">Saúde</option>
+                <option value="descarte">Vai para descarte</option>
+                <option value="outro">Outro</option>
+              </select>
+            </label>
+          </fieldset>
+
+          <fieldset class="evento-campos" data-para="saida">
+            <label class="campo"><span>Para onde foi</span>
+              <select name="situacao">
+                <option value="">Escolha</option>
+                <option value="vendido">Vendido (para outro rebanho)</option>
+                <option value="descarte">Descarte (abate)</option>
+                <option value="morto">Morte</option>
+                <option value="doado">Doado</option>
+                <option value="consumo">Consumo na fazenda</option>
+              </select>
+            </label>
+            <label class="campo"><span>Motivo</span><select name="motivo_saida"></select></label>
+          </fieldset>
+
+          <label class="campo"><span id="eventoObsTitulo">Observações (opcional)</span><input name="observacoes" type="text" maxlength="300"></label>
+          <p id="erroEvento" class="erro" role="alert" hidden></p>
+          <p id="okEvento" class="aviso ok" hidden></p>
+          <button type="submit" class="primario">Lançar</button>
+        </form>
         <div id="fazendaRebanho" class="cartao" hidden>
           <div class="rebanho-topo">
             <strong>🐄 Rebanho</strong>

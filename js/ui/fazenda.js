@@ -175,6 +175,7 @@ let baixando = null; // fazenda que está sendo baixada agora (não baixa a mesm
 async function carregarRebanho(fazenda) {
   $("fazendaSync").hidden = !fazenda;
   $("formLeite").hidden = !fazenda;
+  $("formEvento").hidden = !fazenda;
   $("fazendaRebanho").hidden = !fazenda;
   $("fazendaDespesas").hidden = !fazenda;
   $("fazendaGerencial").hidden = !fazenda;
@@ -229,6 +230,7 @@ async function desenharTudo(fazenda) {
   desenharNovidades(novidades?.valor || []);
   desenharRebanho(rebanho);
   preencherVacas(rebanho);
+  preencherEvento(rebanho, cadastros);
   await desenharDespesas(despesas, plano, cadastros);
   desenharGerencial(gerencial);
 }
@@ -552,7 +554,7 @@ async function desenharFila() {
   const fila = await minhaFila();
   const pendentes = fila.filter((i) => i.situacao === "pendente");
   const recusadas = fila.filter((i) => i.situacao === "recusada");
-  if (!pendentes.length) $("okLeite").hidden = true; // "guardado no aparelho" já subiu
+  if (!pendentes.length) $("okLeite").hidden = $("okEvento").hidden = true; // "guardado no aparelho" já subiu
   $("syncSituacao").textContent = pendentes.length
     ? `⏳ ${pendentes.length} lançamento(s) esperando para subir${navigator.onLine ? "" : " (sem internet)"}.`
     : "✅ Nada esperando para subir.";
@@ -666,6 +668,150 @@ formLeite.addEventListener("submit", async (e) => {
   // próxima vaca: mantém data e ordenha
   f.vaca.value = "";
   f.litros.value = "";
+  ok.textContent = navigator.onLine ? "Na fila: enviando..." : "📴 Guardado no aparelho: sobe quando a internet voltar.";
+  ok.hidden = false;
+  await desenharFila();
+  if (navigator.onLine) {
+    await atualizarRebanho(fazendaDoRebanho);
+    ok.hidden = true; // o resultado aparece no quadro 🔄 Sincronização
+  }
+});
+
+// ---------- Lançar no rebanho: cobertura, diagnóstico, parto/aborto, secagem, saída ----------
+// Mesmos eventos do WhatsApp (lancar_rebanho_evento, script 49): o banco confere as regras ao subir.
+
+const formEvento = $("formEvento");
+const FEMEAS_ADULTAS = ["novilha_recria", "novilha_apta", "novilha_prenhe", "vaca_lactacao", "vaca_seca"];
+// quem aparece na lista de cada tipo (o banco confere de novo)
+const ANIMAIS_DO_EVENTO = {
+  cobertura: (a) => FEMEAS_ADULTAS.includes(a.categoria) && !a.prenhe,
+  diagnostico: (a) => FEMEAS_ADULTAS.includes(a.categoria),
+  parto: (a) => FEMEAS_ADULTAS.includes(a.categoria),
+  aborto: (a) => FEMEAS_ADULTAS.includes(a.categoria),
+  secagem: (a) => a.categoria === "vaca_lactacao",
+  saida: () => true,
+};
+const NOME_EVENTO = { cobertura: "💉 Cobertura", diagnostico: "🔎 Diagnóstico", parto: "🍼 Parto", aborto: "⚠️ Aborto", secagem: "🛑 Secagem", saida: "🚪 Saída" };
+let animaisDoRebanho = [];
+let cadastrosRebanho = { touros: [], motivos: [] };
+
+function preencherEvento(rebanho, cadastros) {
+  animaisDoRebanho = rebanho?.valor.animais ?? [];
+  cadastrosRebanho = cadastros?.valor ?? { touros: [], motivos: [] };
+  const f = formEvento.elements;
+  const touroAntes = f.touro.value;
+  f.touro.innerHTML = `<option value="">Não informado</option>` +
+    cadastrosRebanho.touros.map((t) => `<option value="${t.id}">${escapar(t.nome)}${t.codigo ? ` (${escapar(t.codigo)})` : ""}</option>`).join("") +
+    `<option value="texto">Outro (sem cadastro)...</option>`;
+  f.touro.value = touroAntes;
+  if (!f.data.value) f.data.value = hojeIso();
+  f.data.max = hojeIso();
+  ajustarEvento();
+}
+
+// Mostra só os campos do tipo escolhido e a lista de animais certa.
+function ajustarEvento() {
+  const f = formEvento.elements;
+  const tipo = f.tipo.value;
+  for (const bloco of formEvento.querySelectorAll(".evento-campos")) {
+    bloco.hidden = bloco.dataset.para !== tipo; // aborto não tem crias: o bloco do parto fica escondido
+  }
+  // animais
+  const antes = f.animal.value;
+  const lista = animaisDoRebanho.filter(ANIMAIS_DO_EVENTO[tipo])
+    .sort((a, b) => (tipo === "parto" || tipo === "aborto" ? Number(!!b.prenhe) - Number(!!a.prenhe) : 0)
+      || rotulo(a).localeCompare(rotulo(b), "pt-BR"));
+  const vazio = tipo === "secagem" ? "nenhuma vaca em lactação" : "nenhum animal para este evento";
+  f.animal.innerHTML = lista.length
+    ? `<option value="">Escolha</option>` + lista.map((a) => `<option value="${a.animal_id}">${escapar(rotulo(a))} · ${CATEGORIAS[a.categoria] || a.categoria}${a.prenhe ? ` 🤰${a.previsao_parto ? ` parto prev. ${dataBr(a.previsao_parto)}` : ""}` : ""}</option>`).join("")
+    : `<option value="">(${vazio})</option>`;
+  if (lista.some((a) => String(a.animal_id) === antes)) f.animal.value = antes;
+  $("eventoAnimalTitulo").textContent = tipo === "saida" ? "Animal" : tipo === "secagem" ? "Vaca (em lactação)" : "Fêmea";
+  $("eventoObsTitulo").textContent = tipo === "saida" ? "Detalhe (opcional)" : "Observações (opcional)";
+  // cobertura: touro sem cadastro e sexado (monta não tem sêmen)
+  formEvento.querySelector("[data-touro-texto]").hidden = f.touro.value !== "texto";
+  formEvento.querySelector("[data-sexado]").hidden = f.tipo_cobertura.value === "monta";
+  // parto: 2ª cria só com gêmeos
+  formEvento.querySelector('[data-cria="2"]').hidden = !f.gemeos.checked;
+  // saída: só os motivos da situação escolhida
+  const motivoAntes = f.motivo_saida.value;
+  const motivos = cadastrosRebanho.motivos.filter((m) => m.situacao === f.situacao.value);
+  f.motivo_saida.innerHTML = f.situacao.value
+    ? `<option value="">Escolha</option>` + motivos.map((m) => `<option value="${m.codigo}">${escapar(m.nome)}</option>`).join("")
+    : `<option value="">Escolha primeiro para onde foi</option>`;
+  if (motivos.some((m) => m.codigo === motivoAntes)) f.motivo_saida.value = motivoAntes;
+}
+
+formEvento.addEventListener("change", (e) => {
+  if (["tipo", "touro", "tipo_cobertura", "gemeos", "situacao"].includes(e.target.name)) ajustarEvento();
+});
+
+function criaDoForm(f, n) {
+  return { sexo: f[`sexo${n}`].value, situacao_nascimento: f[`situacao${n}`].value, nome: f[`nome${n}`].value.trim() || null };
+}
+const NOME_SITUACAO_CRIA = { viva: "viva", natimorta: "natimorta", morreu_48h: "morreu em 48 h" };
+
+formEvento.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = formEvento.elements;
+  const erro = $("erroEvento");
+  const ok = $("okEvento");
+  ok.hidden = true;
+  const tipo = f.tipo.value;
+  const animal = animaisDoRebanho.find((a) => String(a.animal_id) === f.animal.value);
+  const obs = f.observacoes.value.trim() || null;
+  let problema = "";
+  if (!animal) problema = "Escolha o animal.";
+  else if (!f.data.value) problema = "Informe a data.";
+  else if (f.data.value > hojeIso()) problema = "A data não pode ser no futuro.";
+
+  let evento = null;
+  let detalhe = "";
+  if (!problema && tipo === "cobertura") {
+    const touro = cadastrosRebanho.touros.find((t) => String(t.id) === f.touro.value);
+    const texto = f.touro.value === "texto" ? f.touro_texto.value.trim() : "";
+    if (f.touro.value === "texto" && !texto) problema = "Escreva o nome do touro (ou escolha \"Não informado\").";
+    const sexado = f.tipo_cobertura.value !== "monta" && f.sexado.checked;
+    evento = { tipo: "cobertura", vaca_id: animal.animal_id, data: f.data.value, tipo_cobertura: f.tipo_cobertura.value,
+      touro_id: touro?.id ?? null, touro_texto: touro ? null : texto || null, sexado,
+      inseminador: f.inseminador.value.trim() || null, observacoes: obs };
+    detalhe = `${f.tipo_cobertura.selectedOptions[0].text}${touro || texto ? `, touro ${touro?.nome || texto}` : ""}${sexado ? ", sexado" : ""}`;
+  } else if (!problema && tipo === "diagnostico") {
+    if (!f.resultado.value) problema = "Escolha o resultado.";
+    evento = { tipo: "diagnostico", vaca_id: animal.animal_id, data: f.data.value, resultado: f.resultado.value,
+      metodo: f.metodo.value || null, observacoes: obs };
+    detalhe = f.resultado.value;
+  } else if (!problema && (tipo === "parto" || tipo === "aborto")) {
+    const crias = tipo === "parto" ? [criaDoForm(f, 1), ...(f.gemeos.checked ? [criaDoForm(f, 2)] : [])] : [];
+    if (crias.some((c) => !c.sexo || !c.situacao_nascimento)) problema = "Informe o sexo e como nasceu cada cria.";
+    for (const c of crias) if (c.situacao_nascimento !== "viva") c.nome = null; // só cria viva vira animal
+    evento = { tipo: "parto", vaca_id: animal.animal_id, parto: {
+      data_parto: f.data.value, tipo, observacoes: obs, calcular_raca: true, crias } };
+    detalhe = crias.map((c) => `${c.sexo === "femea" ? "fêmea" : "macho"} ${NOME_SITUACAO_CRIA[c.situacao_nascimento]}${c.nome ? ` (${c.nome})` : ""}`).join(" + ");
+  } else if (!problema && tipo === "secagem") {
+    evento = { tipo: "secagem", vaca_id: animal.animal_id, data: f.data.value, motivo: f.motivo_secagem.value, observacoes: obs };
+    detalhe = f.motivo_secagem.selectedOptions[0].text;
+  } else if (!problema && tipo === "saida") {
+    if (!f.situacao.value) problema = "Escolha para onde o animal foi.";
+    else if (!f.motivo_saida.value) problema = "Escolha o motivo.";
+    evento = { tipo: "saida", animal_id: animal.animal_id, data: f.data.value, situacao: f.situacao.value,
+      motivo: f.motivo_saida.value, detalhe: obs };
+    detalhe = `${f.situacao.selectedOptions[0].text}: ${f.motivo_saida.selectedOptions[0]?.text || ""}`;
+  }
+  if (problema) {
+    erro.textContent = problema;
+    erro.hidden = false;
+    return;
+  }
+  erro.hidden = true;
+  const resumo = `${NOME_EVENTO[tipo]} de ${rotulo(animal)} em ${dataBr(f.data.value)}${detalhe ? `: ${detalhe}` : ""}`;
+  if (tipo === "saida" && !confirm(`${resumo}\n\nO animal sai do rebanho ativo. Confirma?`)) return;
+  await lancar(fazendaDoRebanho, "rebanho", evento, resumo);
+  // limpa o que é de cada animal; mantém o tipo e a data (para lançar o próximo)
+  for (const campo of ["animal", "touro_texto", "inseminador", "resultado", "sexo1", "situacao1", "nome1", "sexo2", "situacao2", "nome2", "observacoes"]) f[campo].value = "";
+  f.gemeos.checked = false;
+  f.sexado.checked = false;
+  ajustarEvento();
   ok.textContent = navigator.onLine ? "Na fila: enviando..." : "📴 Guardado no aparelho: sobe quando a internet voltar.";
   ok.hidden = false;
   await desenharFila();
