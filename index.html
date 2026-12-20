@@ -1219,6 +1219,40 @@
           <div id="despesasLista" class="rebanho-lista"></div>
           <p id="cadastrosResumo" class="login-texto"></p>
         </div>
+        <div id="fazendaGastos" class="cartao" hidden>
+          <strong>💸 Gastos do período</strong>
+          <p class="login-texto">Pela data da nota, sem rejeitadas e sem financiamento (igual ao DRE e ao WhatsApp).</p>
+          <label class="campo">
+            <span>Período</span>
+            <select id="gastosPeriodo">
+              <option value="mes">Este mês</option>
+              <option value="mes_passado">Mês passado</option>
+              <option value="3m">Últimos 3 meses</option>
+              <option value="ano">Este ano</option>
+              <option value="12m">Últimos 12 meses</option>
+              <option value="outro">Escolher as datas</option>
+            </select>
+          </label>
+          <div class="revisar-linha">
+            <label class="campo"><span>De</span><input id="gastosInicio" type="date"></label>
+            <label class="campo"><span>Até</span><input id="gastosFim" type="date"></label>
+          </div>
+          <div class="revisar-linha">
+            <label class="campo">
+              <span>Agrupar por</span>
+              <select id="gastosAgrupar">
+                <option value="conta">conta</option>
+                <option value="centro">centro</option>
+                <option value="fornecedor">fornecedor</option>
+              </select>
+            </label>
+            <label class="campo"><span>Palavra (opcional)</span><input id="gastosBusca" type="search" autocomplete="off" placeholder="ex.: ração"></label>
+          </div>
+          <p id="gastosSituacao" class="login-texto"></p>
+          <div id="gastosResumo"></div>
+          <div id="gastosGrupos"></div>
+          <div id="gastosMaiores"></div>
+        </div>
         <div id="fazendaGerencial" class="cartao" hidden>
           <strong>📊 Gerencial</strong>
           <p id="gerencialSituacao" class="login-texto"></p>

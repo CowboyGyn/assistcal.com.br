@@ -39,6 +39,14 @@ export async function baixarManejo(fazenda) {
   return manejo;
 }
 
+// Gastos (script 57): itens de despesa dos últimos 24 meses, sem rejeitadas e sem financiamento.
+// Só o financeiro recebe os itens; o app filtra período/palavra e agrupa sem internet.
+export async function baixarGastos(fazenda) {
+  const gastos = await chamar("gastos_app", { p_fazenda_id: fazenda });
+  await guardar(fazenda, "gastos", gastos);
+  return gastos;
+}
+
 // Despesas pendentes (com os itens e quem lançou) + contas financeiras ativas (para as parcelas).
 export async function baixarDespesas(fazenda) {
   const [despesas, contas, financeiro] = await Promise.all([
@@ -99,6 +107,7 @@ export async function baixarTudo(fazenda) {
     baixarDespesas(fazenda),
     baixarCadastros(fazenda),
     baixarGerencial(fazenda),
+    baixarGastos(fazenda),
   ]);
   return resultados.filter((r) => r.status === "rejected").map((r) => r.reason);
 }

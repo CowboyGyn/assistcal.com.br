@@ -183,6 +183,7 @@ async function carregarRebanho(fazenda) {
   $("fazendaLeite").hidden = !fazenda;
   $("fazendaDespesas").hidden = !fazenda;
   $("fazendaGerencial").hidden = !fazenda;
+  if (!fazenda) $("fazendaGastos").hidden = true; // com fazenda: só aparece para o financeiro
   if (!fazenda) return;
   if (fazendaDoRebanho !== fazenda) {
     $("rebanhoResumo").innerHTML = "";
@@ -225,9 +226,10 @@ async function atualizarRebanho(fazenda) {
 // Desenha tudo a partir das cópias do aparelho (não precisa de internet).
 async function desenharTudo(fazenda) {
   const lerCopia = (f, assunto) => ler(f, assunto).catch(() => undefined);
-  const [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo] = await Promise.all([
+  const [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos] = await Promise.all([
     lerCopia(fazenda, "rebanho"), lerCopia(fazenda, "despesas"), lerCopia(GERAL, "plano"), lerCopia(fazenda, "cadastros"),
     lerCopia(fazenda, "gerencial"), lerCopia(fazenda, "novidades"), lerCopia(fazenda, "historico"), lerCopia(fazenda, "manejo"),
+    lerCopia(fazenda, "gastos"),
   ]);
   if (fazendaDoRebanho !== fazenda) return; // trocou de fazenda no meio
   await desenharFila();
@@ -242,7 +244,87 @@ async function desenharTudo(fazenda) {
   preencherDespesa(plano);
   await desenharDespesas(despesas, plano, cadastros);
   desenharGerencial(gerencial);
+  copiaGastos = gastos || null;
+  planoGastos = plano?.valor || null;
+  desenharGastos();
 }
+
+// ---------- Gastos do período (script 57): filtra e agrupa no aparelho ----------
+let copiaGastos = null;
+let planoGastos = null;
+const primeiroDia = (ano, mes) => `${ano}-${String(mes).padStart(2, "0")}-01`; // mes 1..12 (pode passar do ano)
+function periodoGastos(escolha) {
+  const hoje = hojeIso();
+  const ano = Number(hoje.slice(0, 4)), mes = Number(hoje.slice(5, 7));
+  const voltar = (n) => { const d = new Date(ano, mes - 1 - n, 1); return primeiroDia(d.getFullYear(), d.getMonth() + 1); };
+  if (escolha === "mes") return [voltar(0), hoje];
+  if (escolha === "mes_passado") { const ini = voltar(1); return [ini, new Date(Date.UTC(ano, mes - 1, 0)).toISOString().slice(0, 10)]; }
+  if (escolha === "3m") return [voltar(2), hoje];
+  if (escolha === "ano") return [`${ano}-01-01`, hoje];
+  if (escolha === "12m") return [voltar(11), hoje];
+  return null;
+}
+function aplicarPeriodo() {
+  const p = periodoGastos($("gastosPeriodo").value);
+  if (p) [$("gastosInicio").value, $("gastosFim").value] = p;
+}
+
+function desenharGastos() {
+  const g = copiaGastos?.valor;
+  $("fazendaGastos").hidden = !g?.financeiro || fazendaDoRebanho == null;
+  if (!g?.financeiro) return;
+  if (!$("gastosInicio").value) aplicarPeriodo();
+  const ini = $("gastosInicio").value, fim = $("gastosFim").value;
+  const busca = semAcento($("gastosBusca").value.trim());
+  const contas = new Map((planoGastos?.plano || []).map((c) => [c.id, c]));
+  const centros = new Map((planoGastos?.centros || []).map((c) => [c.id, c.nome]));
+  const nomeConta = (id) => (contas.get(id) ? `${contas.get(id).codigo} ${contas.get(id).nome}` : "(sem conta: o financeiro escolhe)");
+  const itens = g.itens.filter((i) => (!ini || i.d >= ini) && (!fim || i.d <= fim) &&
+    (!busca || semAcento(`${i.f || ""} ${i.x || ""} ${contas.get(i.c)?.nome || ""}`).includes(busca)));
+
+  const avisoData = ini && ini < g.desde ? ` ⚠️ O aparelho só tem gastos a partir de ${dataBr(g.desde)}.` : "";
+  $("gastosSituacao").textContent = `${itens.length} item(ns) · cópia de ${quando(copiaGastos.em)}.${avisoData}`;
+  const soma = (lista, s) => lista.filter((i) => !s || i.s === s).reduce((t, i) => t + Math.round(Number(i.v) * 100), 0) / 100;
+  const total = soma(itens), aprovado = soma(itens, "aprovada"), pendente = soma(itens, "pendente");
+  $("gastosResumo").innerHTML = `<div class="rebanho-numeros">
+      <div><b>R$ ${brl(total)}</b><span>total</span></div>
+      <div><b>R$ ${brl(aprovado)}</b><span>aprovado</span></div>
+      <div><b>R$ ${brl(pendente)}</b><span>pendente ⏳</span></div>
+      <div><b>${new Set(itens.map((i) => i.id)).size}</b><span>despesa(s)</span></div>
+    </div>`;
+  if (!itens.length) {
+    $("gastosGrupos").innerHTML = `<p class="animal-cat">Nenhum gasto neste período${busca ? " com essa palavra" : ""}.</p>`;
+    $("gastosMaiores").innerHTML = "";
+    return;
+  }
+
+  // agrupa (conta, centro ou fornecedor), do maior para o menor
+  const modo = $("gastosAgrupar").value;
+  const chave = (i) => (modo === "conta" ? nomeConta(i.c) : modo === "centro" ? centros.get(i.k) || "(sem centro)" : i.f || "(sem fornecedor)");
+  const grupos = new Map();
+  for (const i of itens) (grupos.get(chave(i)) || grupos.set(chave(i), []).get(chave(i))).push(i);
+  const linhaItem = (i) => `<li><span class="ficha-data">${dataBr(i.d)}</span> ${i.s === "pendente" ? "⏳ " : ""}nº ${i.id} ${escapar([i.f, i.x].filter(Boolean).join(" · "))} <b>R$ ${brl(i.v)}</b></li>`;
+  $("gastosGrupos").innerHTML = [...grupos.entries()]
+    .map(([nome, lista]) => [nome, lista, soma(lista)])
+    .sort((a, b) => b[2] - a[2])
+    .map(([nome, lista, valor]) => {
+      const pend = soma(lista, "pendente");
+      return `<details class="manejo">
+        <summary><span>${escapar(nome)}</span><span class="manejo-n">R$ ${brl(valor)}</span></summary>
+        <p class="animal-cat">${numBr((valor / total) * 100)}% do total${pend ? ` · ⏳ R$ ${brl(pend)} pendente` : ""} · ${lista.length} item(ns)</p>
+        <ul class="ficha-eventos">${lista.map(linhaItem).join("")}</ul>
+      </details>`;
+    })
+    .join("");
+  $("gastosMaiores").innerHTML = `<strong>🔝 5 maiores itens</strong><ul class="ficha-eventos">${
+    [...itens].sort((a, b) => b.v - a.v).slice(0, 5).map(linhaItem).join("")}</ul>`;
+}
+$("gastosPeriodo").addEventListener("change", () => { aplicarPeriodo(); desenharGastos(); });
+for (const id of ["gastosInicio", "gastosFim"]) {
+  $(id).addEventListener("change", () => { $("gastosPeriodo").value = "outro"; desenharGastos(); });
+}
+$("gastosAgrupar").addEventListener("change", desenharGastos);
+$("gastosBusca").addEventListener("input", desenharGastos);
 
 // ---------- Gerencial: saldos e DRE (cópia da última sincronização) ----------
 
