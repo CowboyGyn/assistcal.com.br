@@ -184,6 +184,7 @@ async function carregarRebanho(fazenda) {
   $("fazendaDespesas").hidden = !fazenda;
   $("fazendaGerencial").hidden = !fazenda;
   if (!fazenda) $("fazendaGastos").hidden = true; // com fazenda: só aparece para o financeiro
+  if (!fazenda) $("fazendaFluxo").hidden = true;
   if (!fazenda) return;
   if (fazendaDoRebanho !== fazenda) {
     $("rebanhoResumo").innerHTML = "";
@@ -226,10 +227,10 @@ async function atualizarRebanho(fazenda) {
 // Desenha tudo a partir das cópias do aparelho (não precisa de internet).
 async function desenharTudo(fazenda) {
   const lerCopia = (f, assunto) => ler(f, assunto).catch(() => undefined);
-  const [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos] = await Promise.all([
+  const [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos, fluxo] = await Promise.all([
     lerCopia(fazenda, "rebanho"), lerCopia(fazenda, "despesas"), lerCopia(GERAL, "plano"), lerCopia(fazenda, "cadastros"),
     lerCopia(fazenda, "gerencial"), lerCopia(fazenda, "novidades"), lerCopia(fazenda, "historico"), lerCopia(fazenda, "manejo"),
-    lerCopia(fazenda, "gastos"),
+    lerCopia(fazenda, "gastos"), lerCopia(fazenda, "fluxo"),
   ]);
   if (fazendaDoRebanho !== fazenda) return; // trocou de fazenda no meio
   await desenharFila();
@@ -247,6 +248,57 @@ async function desenharTudo(fazenda) {
   copiaGastos = gastos || null;
   planoGastos = plano?.valor || null;
   desenharGastos();
+  desenharFluxo(fluxo);
+}
+
+// ---------- Fluxo de caixa (script 58): igual ao fluxo_caixa.py, por fazenda ----------
+function desenharFluxo(copia) {
+  const f = copia?.valor;
+  $("fazendaFluxo").hidden = !f?.financeiro || fazendaDoRebanho == null;
+  if (!f?.financeiro) return;
+  const mesAtual = hojeIso().slice(0, 7);
+  $("fluxoSituacao").textContent = `Realizado (movimentos das contas, sem transferências) + previsto (parcelas abertas). ` +
+    `Calculado em ${dataBr(f.hoje)} · cópia de ${quando(copia.em)}.`;
+
+  // saldo mês a mês: parte do saldo inicial das contas e soma realizado + previsto
+  let saldo = Number(f.saldo_inicial);
+  const linhas = f.meses.map((m) => {
+    const ent = Number(m.ent_real) + Number(m.ent_prev), sai = Number(m.sai_real) + Number(m.sai_prev);
+    saldo += ent - sai;
+    const previsto = Number(m.ent_prev) || Number(m.sai_prev);
+    return { mes: m.mes, ent, sai, res: ent - sai, saldo, previsto };
+  });
+  const negativos = linhas.filter((l) => l.saldo < 0 && l.mes >= mesAtual);
+  const proximas = f.proximas || [];
+  const somaTipo = (tipo) => proximas.filter((p) => p.tipo === tipo).reduce((s, p) => s + Number(p.valor), 0);
+  $("fluxoResumo").innerHTML = `<div class="rebanho-numeros">
+      <div><b>R$ ${brl(f.saldo_atual)}</b><span>saldo hoje nas contas</span></div>
+      <div><b>R$ ${brl(somaTipo("pagar"))}</b><span>a pagar em 30 dias</span></div>
+      <div><b>R$ ${brl(somaTipo("receber"))}</b><span>a receber em 30 dias</span></div>
+      <div><b>${f.vencidas.qtd}</b><span>parcela(s) vencida(s)</span></div>
+    </div>
+    ${f.vencidas.qtd ? `<p class="animal-alerta">⚠️ Vencidas e não pagas: R$ ${brl(f.vencidas.pagar)} a pagar, R$ ${brl(f.vencidas.receber)} a receber (somadas no mês atual).</p>` : ""}
+    ${negativos.length ? `<p class="animal-alerta">⚠️ Saldo previsto NEGATIVO em ${negativos.map((l) => mesBr(l.mes)).join(", ")}.</p>` : ""}`;
+
+  // mostra os últimos 12 meses que já passaram + todos os futuros
+  const visiveis = linhas.filter((l, i) => l.mes >= mesAtual || linhas.filter((x) => x.mes < mesAtual).length - i <= 12);
+  $("fluxoMeses").innerHTML = linhas.length
+    ? `<table class="tabela-dre"><thead><tr><th>Mês</th><th class="num">Entradas</th><th class="num">Saídas</th><th class="num">Saldo</th></tr></thead><tbody>
+        ${visiveis.map((l) => `<tr${l.mes === mesAtual ? ' class="total"' : ""}>
+            <td>${mesBr(l.mes)}${l.previsto ? " *" : ""}</td>
+            <td class="num">${brl(l.ent)}</td><td class="num">${brl(l.sai)}</td>
+            <td class="num">${valorBr(l.saldo)}${l.saldo < 0 && l.mes >= mesAtual ? " ⚠️" : ""}</td></tr>`).join("")}
+      </tbody></table>
+      <p class="animal-cat">* tem valor previsto (parcelas abertas). Linha em destaque = mês atual.</p>`
+    : `<p class="animal-cat">Nenhum movimento nem parcela em aberto.</p>`;
+
+  $("fluxoProximas").innerHTML = proximas.length
+    ? `<strong>📅 Vencidas e próximos 30 dias</strong><ul class="ficha-eventos">${proximas.map((p) => {
+        const venceu = p.vencimento < hojeIso();
+        return `<li><span class="ficha-data">${dataBr(p.vencimento)}</span> ${venceu ? "⚠️ " : ""}${p.tipo === "pagar" ? "🔻 pagar" : "🔺 receber"}
+          <b>R$ ${brl(p.valor)}</b> · ${escapar(p.quem || "")}${p.despesa_id ? ` (despesa nº ${p.despesa_id}, parcela ${p.numero})` : p.receita_id ? ` (receita nº ${p.receita_id}, parcela ${p.numero})` : ""}${p.conta ? ` · ${escapar(p.conta)}` : ""}</li>`;
+      }).join("")}</ul>`
+    : `<p class="animal-cat">Nenhuma parcela vencida nem vencendo nos próximos 30 dias.</p>`;
 }
 
 // ---------- Gastos do período (script 57): filtra e agrupa no aparelho ----------

@@ -47,6 +47,13 @@ export async function baixarGastos(fazenda) {
   return gastos;
 }
 
+// Fluxo de caixa (script 58): realizado + previsto por mês, vencidas e próximas parcelas. Só o financeiro.
+export async function baixarFluxo(fazenda) {
+  const fluxo = await chamar("fluxo_caixa_app", { p_fazenda_id: fazenda });
+  await guardar(fazenda, "fluxo", fluxo);
+  return fluxo;
+}
+
 // Despesas pendentes (com os itens e quem lançou) + contas financeiras ativas (para as parcelas).
 export async function baixarDespesas(fazenda) {
   const [despesas, contas, financeiro] = await Promise.all([
@@ -108,6 +115,7 @@ export async function baixarTudo(fazenda) {
     baixarCadastros(fazenda),
     baixarGerencial(fazenda),
     baixarGastos(fazenda),
+    baixarFluxo(fazenda),
   ]);
   return resultados.filter((r) => r.status === "rejected").map((r) => r.reason);
 }
