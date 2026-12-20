@@ -22,3 +22,10 @@ export const PREFIXO_VERSAO = ENDERECO_ANTIGO ? "ateg-cal" : "assist-cal";
 
 // WhatsApp que recebe os pedidos de "Esqueci a senha".
 export const WHATSAPP_SUPORTE = "5562991176151";
+
+// ---------- Minha Fazenda (banco Supabase) ----------
+// Endereço do projeto e chave PUBLICÁVEL (sb_publishable_...): foi feita para ficar no app.
+// Quem protege os dados são as regras do banco (RLS) e o login de cada pessoa.
+// NUNCA colocar aqui a chave secret/service_role.
+export const SUPABASE_URL = "https://erkcqfdzerxjnskdkxka.supabase.co";
+export const SUPABASE_CHAVE = "sb_publishable_0MrlGyVvD8z5ztWacyzauA_6r66s8Zn";

@@ -26,6 +26,8 @@ const ARQUIVOS = [
   "js/ui/exigencia.js",
   "js/ui/formulacao.js",
   "js/ui/convite.js",
+  "js/ui/fazenda.js",
+  "js/fazenda/api.js",
   "js/calc/rebanho.js",
   "js/calc/previsao.js",
   "js/calc/corte.js",

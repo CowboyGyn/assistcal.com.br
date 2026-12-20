@@ -24,6 +24,7 @@ import "./ui/equilibrio.js";
 import "./ui/exigencia.js";
 import "./ui/formulacao.js";
 import "./ui/convite.js";
+import "./ui/fazenda.js";
 
 const ROTAS = {
   "": { tela: "tela-inicio", titulo: "Assist Cal" },
@@ -39,6 +40,7 @@ const ROTAS = {
   "exigencia-nutricional": { tela: "tela-exigencia-nutricional", titulo: "Exigência nutricional" },
   // Formulação de dieta: escondida até o Weder aprovar (ativar junto com o card em index.html).
   // "formulacao-dieta": { tela: "tela-formulacao-dieta", titulo: "Formulação de dieta" },
+  fazenda: { tela: "tela-fazenda", titulo: "Minha Fazenda" },
   termos: { tela: "tela-termos", titulo: "Termos e privacidade" },
 };
 
@@ -60,10 +62,13 @@ function navegar() {
   // com sessão sem aceite, mostram os termos para aceitar. Depois disso, volta para a rota pedida.
   const aceite = !precisaLogin() && precisaAceite();
   let destino;
-  if (rota === "termos" || aceite) destino = ROTAS.termos;
+  // Minha Fazenda tem login próprio (Supabase): abre sem o login da calculadora
+  // (o link de "esqueci a senha" pode chegar num navegador onde a calculadora não está logada).
+  if (rota === "fazenda") destino = ROTAS.fazenda;
+  else if (rota === "termos" || aceite) destino = ROTAS.termos;
   else if (precisaLogin()) destino = ROTAS.login;
   else destino = (rota !== "login" && ROTAS[rota]) || ROTAS[""];
-  if (destino !== ROTAS.login && destino !== ROTAS.termos) contarAbertura(rota);
+  if (destino !== ROTAS.login && destino !== ROTAS.termos && !precisaLogin()) contarAbertura(rota);
 
   $("avisoAceite").hidden = !aceite;
   $("formAceite").hidden = !aceite;

@@ -326,6 +326,7 @@ button.primario:disabled { opacity: 0.7; cursor: progress; }
 @media (prefers-reduced-motion: reduce) { .selo-novo { animation: none; } }
 .modulo.forragem { --cor-modulo: #6f8a12; }
 .modulo.economico { --cor-modulo: #2a6fb8; }
+.modulo.fazenda { --cor-modulo: #7a4b1f; }
 a.modulo:active { transform: scale(0.985); background: var(--verde-claro); }
 .modulo-icone {
   display: grid;
@@ -728,3 +729,12 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
   font-weight: 650;
   text-decoration: none;
 }
+
+/* ---------- Minha Fazenda ---------- */
+.lista-fazendas { display: grid; gap: 8px; }
+.opcao-fazenda { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--borda);
+  border-radius: 10px; background: var(--superficie); }
+.opcao-fazenda input { width: 20px; height: 20px; accent-color: var(--verde); }
+.fazenda-escolhida { margin: 12px 0 4px; font-weight: 600; }
+.senha-nova { margin: 12px 0; }
+#fazendaPainel .link { display: block; margin: 12px auto; }

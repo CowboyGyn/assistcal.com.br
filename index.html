@@ -878,6 +878,71 @@
     </section>
 
     <!-- Termos de uso e Política de privacidade (leitura e aceite) -->
+    <section id="tela-fazenda" class="tela" hidden>
+      <div id="fazendaEntrar" class="login" hidden>
+        <div class="login-bloco">
+          <h2>Minha Fazenda</h2>
+          <p class="login-texto">Entre com o e-mail e a senha do Minha Fazenda (não é a senha da calculadora).</p>
+          <form id="formFazendaEntrar" class="cartao" novalidate>
+            <label class="campo">
+              <span>E-mail</span>
+              <input name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="off" required>
+            </label>
+            <label class="campo">
+              <span>Senha</span>
+              <input name="senha" type="password" autocomplete="current-password" required>
+            </label>
+            <p id="erroFazendaEntrar" class="erro" role="alert" hidden></p>
+            <button type="submit" class="primario">Entrar</button>
+            <button type="button" id="btnFazendaEsqueci" class="link">Esqueci a senha</button>
+          </form>
+          <form id="formFazendaEsqueci" class="cartao" novalidate hidden>
+            <p class="login-texto">Digite o seu e-mail. Vou mandar um link para você criar uma senha nova.
+              Abra o e-mail <b>neste aparelho</b>.</p>
+            <label class="campo">
+              <span>E-mail</span>
+              <input name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="off" required>
+            </label>
+            <p id="erroFazendaEsqueci" class="erro" role="alert" hidden></p>
+            <p id="okFazendaEsqueci" class="aviso ok" hidden></p>
+            <button type="submit" class="primario">Mandar o link</button>
+            <button type="button" id="btnFazendaVoltarEntrar" class="link">Voltar para Entrar</button>
+          </form>
+        </div>
+      </div>
+
+      <div id="fazendaPainel" hidden>
+        <div class="cartao">
+          <div class="cartao-titulo">
+            <strong>Olá, <b id="fazendaNome"></b></strong>
+            <span id="fazendaEmail"></span>
+          </div>
+          <p id="fazendaErro" class="aviso atencao" hidden></p>
+          <h2 class="secao">Fazenda</h2>
+          <div id="fazendaLista" class="lista-fazendas"></div>
+          <p id="fazendaEscolhida" class="fazenda-escolhida"></p>
+          <p id="fazendaAtualizado" class="login-texto"></p>
+          <form id="formFazendaSenha" class="cartao senha-nova" novalidate hidden>
+            <strong id="tituloFazendaSenha">Trocar minha senha</strong>
+            <label class="campo">
+              <span>Senha nova (pelo menos 6 caracteres)</span>
+              <input name="nova" type="password" autocomplete="new-password" minlength="6" required>
+            </label>
+            <label class="campo">
+              <span>Repita a senha nova</span>
+              <input name="repetir" type="password" autocomplete="new-password" minlength="6" required>
+            </label>
+            <p id="erroFazendaSenha" class="erro" role="alert" hidden></p>
+            <button type="submit" class="primario">Gravar a senha nova</button>
+            <button type="button" id="btnFazendaSenhaCancelar" class="link">Cancelar</button>
+          </form>
+          <p id="okFazendaSenha" class="aviso ok" hidden></p>
+          <button type="button" id="btnFazendaTrocarSenha" class="link">Trocar minha senha</button>
+          <button type="button" id="btnFazendaSair" class="secundario">Sair do Minha Fazenda</button>
+        </div>
+      </div>
+    </section>
+
     <section id="tela-termos" class="tela" hidden>
       <div id="avisoAceite" class="aviso atencao" hidden>
         Para continuar usando o Assist Cal, leia e aceite os Termos de uso e a Política de privacidade.
@@ -1003,6 +1068,18 @@
 
       <h2 class="secao">Módulos</h2>
       <nav class="modulos">
+        <!-- Minha Fazenda: só no ramo minha-fazenda até ficar pronto (etapa G = publicar) -->
+        <a class="modulo fazenda" href="#/fazenda">
+          <span class="modulo-icone" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>
+          </span>
+          <span class="modulo-corpo">
+            <span class="modulo-tag">Gestão</span>
+            <strong>Minha Fazenda</strong>
+            <span class="modulo-desc">Rebanho, despesas e indicadores da sua fazenda, mesmo sem internet.</span>
+          </span>
+          <span class="modulo-seta" aria-hidden="true">&#8250;</span>
+        </a>
         <a class="modulo leite" href="#/rebanho-leite">
           <span class="modulo-icone" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M12 2.5c3.2 4.2 6 7.9 6 11.3a6 6 0 0 1-12 0c0-3.4 2.8-7.1 6-11.3z"/><path d="M9.2 14.5a2.9 2.9 0 0 0 2.6 2.7"/></svg>
