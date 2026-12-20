@@ -1053,6 +1053,107 @@
           <p id="okEvento" class="aviso ok" hidden></p>
           <button type="submit" class="primario">Lançar</button>
         </form>
+        <form id="formSanidade" class="cartao" novalidate hidden>
+          <strong>💉 Sanidade</strong>
+          <label class="campo">
+            <span>O que foi feito?</span>
+            <select name="tipo">
+              <option value="aplicacao">💉 Aplicação (vacina, vermífugo, medicamento)</option>
+              <option value="ocorrencia">🤒 Doença (mastite, casco, pneumonia...)</option>
+              <option value="exame">🧪 Exame (brucelose, tuberculose, CMT...)</option>
+              <option value="procedimento">✂️ Procedimento (mochação, casqueamento...)</option>
+            </select>
+          </label>
+          <label class="campo">
+            <span>Data</span>
+            <input name="data" type="date">
+          </label>
+
+          <div class="san-animais">
+            <div class="animal-linha"><strong>Animais</strong><span id="sanContagem" class="animal-cat"></span></div>
+            <label class="campo"><span>Mostrar</span><select name="filtro"></select></label>
+            <div class="san-botoes">
+              <button type="button" class="link" data-marcar="todos">Marcar todos</button>
+              <button type="button" class="link" data-marcar="nenhum">Desmarcar</button>
+            </div>
+            <div id="sanLista" class="san-lista"></div>
+          </div>
+
+          <fieldset class="evento-campos" data-san="ocorrencia">
+            <label class="campo"><span>Doença</span><select name="doenca"></select></label>
+            <div class="san-quartos" hidden>
+              <span>Quarto(s)</span>
+              <label class="marcar"><input type="checkbox" name="quarto" value="AD"> AD</label>
+              <label class="marcar"><input type="checkbox" name="quarto" value="AE"> AE</label>
+              <label class="marcar"><input type="checkbox" name="quarto" value="PD"> PD</label>
+              <label class="marcar"><input type="checkbox" name="quarto" value="PE"> PE</label>
+            </div>
+            <label class="campo"><span>Gravidade (opcional)</span>
+              <select name="gravidade"><option value="">—</option><option value="1">1 leve</option><option value="2">2 moderada</option><option value="3">3 grave</option></select>
+            </label>
+            <label class="marcar"><input type="checkbox" name="tratou"> Já tratou (lançar o medicamento junto)</label>
+          </fieldset>
+
+          <fieldset class="evento-campos" data-san="aplicacao">
+            <label class="campo"><span>Produto</span><select name="produto"></select></label>
+            <div class="san-produto-novo" hidden>
+              <label class="campo"><span>Nome do produto novo</span><input name="novo_nome" type="text" maxlength="80"></label>
+              <label class="campo"><span>Tipo</span>
+                <select name="novo_tipo">
+                  <option value="vacina">Vacina</option>
+                  <option value="vermifugo">Vermífugo</option>
+                  <option value="carrapaticida">Carrapaticida</option>
+                  <option value="antibiotico">Antibiótico (injetável)</option>
+                  <option value="intramamario_lactacao">Intramamário de lactação</option>
+                  <option value="intramamario_secagem">Intramamário de secagem</option>
+                  <option value="anti_inflamatorio">Anti-inflamatório</option>
+                  <option value="hormonio">Hormônio</option>
+                  <option value="vitamina_mineral">Vitamina / mineral</option>
+                  <option value="outro">Outro</option>
+                </select>
+              </label>
+              <p class="animal-cat">Carência da bula (em dias; bula em horas: arredonde para cima, 84 h = 4 dias):</p>
+            </div>
+            <div class="revisar-linha">
+              <label class="campo"><span>Carência leite (dias)</span><input name="car_leite" type="number" min="0" max="365" inputmode="numeric"></label>
+              <label class="campo"><span>Carência carne (dias)</span><input name="car_carne" type="number" min="0" max="730" inputmode="numeric"></label>
+            </div>
+            <p id="sanCarenciaBula" class="animal-cat"></p>
+            <div class="revisar-linha">
+              <label class="campo"><span>Dose</span><input name="dose" type="text" inputmode="decimal" autocomplete="off"></label>
+              <label class="campo"><span>Unidade</span>
+                <select name="unidade"><option value="mL">mL</option><option value="dose">dose</option><option value="bisnaga">bisnaga</option><option value="g">g</option><option value="comprimido">comprimido</option></select>
+              </label>
+            </div>
+            <label class="campo"><span>Via</span>
+              <select name="via">
+                <option value="">—</option><option value="im">Intramuscular</option><option value="sc">Subcutânea</option>
+                <option value="iv">Intravenosa</option><option value="oral">Oral</option><option value="intramamaria">Intramamária</option>
+                <option value="intrauterina">Intrauterina</option><option value="topica">Tópica</option><option value="pour_on">Pour-on (dorso)</option><option value="outra">Outra</option>
+              </select>
+            </label>
+            <label class="campo"><span>Dias de tratamento</span><input name="dias" type="number" min="1" max="60" value="1" inputmode="numeric"></label>
+            <label class="campo"><span>Quem aplicou (opcional)</span><input name="aplicado_por" type="text" maxlength="80"></label>
+          </fieldset>
+
+          <fieldset class="evento-campos" data-san="exame">
+            <label class="campo"><span>Exame</span><select name="exame"></select></label>
+            <label class="campo" data-exame="pos_neg"><span>Resultado</span>
+              <select name="resultado"><option value="">Escolha</option><option value="negativo">Negativo</option><option value="positivo">Positivo</option><option value="inconclusivo">Inconclusivo</option></select>
+            </label>
+            <label class="campo" data-exame="valor"><span id="sanValorTitulo">Valor</span><input name="valor" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label class="campo"><span>Detalhe (opcional: CMT por quarto, agente da cultura...)</span><input name="detalhe" type="text" maxlength="200"></label>
+          </fieldset>
+
+          <fieldset class="evento-campos" data-san="procedimento">
+            <label class="campo"><span>Procedimento</span><select name="procedimento"></select></label>
+          </fieldset>
+
+          <label class="campo"><span>Observações (opcional)</span><input name="observacoes" type="text" maxlength="300"></label>
+          <p id="erroSanidade" class="erro" role="alert" hidden></p>
+          <p id="okSanidade" class="aviso ok" hidden></p>
+          <button type="submit" class="primario">Lançar</button>
+        </form>
         <div id="fazendaRebanho" class="cartao" hidden>
           <div class="rebanho-topo">
             <strong>🐄 Rebanho</strong>

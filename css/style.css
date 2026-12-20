@@ -773,3 +773,14 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 #formEvento .marcar { display: flex; align-items: center; gap: 8px; }
 #formEvento .marcar { justify-content: flex-start; }
 #formEvento .marcar input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; flex: none; }
+
+/* Minha Fazenda: sanidade */
+#formSanidade .evento-campos { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+#formSanidade [hidden] { display: none !important; }
+#formSanidade .marcar { display: flex; align-items: center; gap: 8px; justify-content: flex-start; }
+#formSanidade .marcar input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; flex: none; }
+.san-animais { display: grid; gap: 8px; padding: 8px; border-radius: 8px; background: var(--superficie); }
+.san-botoes { display: flex; gap: 16px; }
+.san-botoes .link, #fazendaPainel .san-botoes .link { margin: 0; display: inline; }
+.san-lista { display: grid; gap: 6px; max-height: 260px; overflow-y: auto; }
+.san-quartos { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }

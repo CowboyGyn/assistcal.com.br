@@ -176,6 +176,7 @@ async function carregarRebanho(fazenda) {
   $("fazendaSync").hidden = !fazenda;
   $("formLeite").hidden = !fazenda;
   $("formEvento").hidden = !fazenda;
+  $("formSanidade").hidden = !fazenda;
   $("fazendaRebanho").hidden = !fazenda;
   $("fazendaDespesas").hidden = !fazenda;
   $("fazendaGerencial").hidden = !fazenda;
@@ -231,6 +232,7 @@ async function desenharTudo(fazenda) {
   desenharRebanho(rebanho);
   preencherVacas(rebanho);
   preencherEvento(rebanho, cadastros);
+  preencherSanidade(rebanho, cadastros);
   await desenharDespesas(despesas, plano, cadastros);
   desenharGerencial(gerencial);
 }
@@ -495,6 +497,26 @@ async function decidir(operacao, dados, resumo) {
   if (navigator.onLine) await atualizarRebanho(fazenda);
 }
 
+// Carência (script 52) que ainda vale HOJE (a cópia pode ser de dias atrás: confere a data aqui).
+let carenciasHoje = new Map(); // animal_id -> {leite, carne, produtos}
+function lerCarencias(copia) {
+  const hoje = hojeIso();
+  carenciasHoje = new Map();
+  for (const c of copia?.valor.carencias ?? []) {
+    const leite = c.leite_liberado_em > hoje ? c.leite_liberado_em : null;
+    const carne = c.carne_liberada_em > hoje ? c.carne_liberada_em : null;
+    if (leite || carne) carenciasHoje.set(c.animal_id, { leite, carne, produtos: c.produtos });
+  }
+}
+function textoCarencia(id) {
+  const c = carenciasHoje.get(id);
+  if (!c) return [];
+  return [
+    c.leite ? `💊 Leite em carência (${c.produtos}): liberado a partir de ${dataBr(c.leite)}` : "",
+    c.carne ? `🥩 Carne em carência: não vender/abater antes de ${dataBr(c.carne)}` : "",
+  ].filter(Boolean);
+}
+
 function desenharRebanho(copia) {
   const situacao = $("rebanhoSituacao");
   if (!copia) {
@@ -502,6 +524,7 @@ function desenharRebanho(copia) {
     return;
   }
   const { animais, painel } = copia.valor;
+  lerCarencias(copia);
   situacao.textContent = `Cópia do aparelho de ${quando(copia.em)}.`;
 
   const r = painel.rebanho, v = painel.vacas, l = painel.leite, rep = painel.reproducao;
@@ -515,6 +538,8 @@ function desenharRebanho(copia) {
     [rep.secar_60d, "secar em 60 dias"],
     [rep.partos_30d, "partos em 30 dias"],
   ];
+  const leiteFora = animais.filter((a) => a.categoria === "vaca_lactacao" && carenciasHoje.get(a.animal_id)?.leite).length;
+  if (leiteFora) caixas.push([leiteFora, "💊 vaca(s) com leite em carência"]);
   $("rebanhoResumo").innerHTML =
     `<div class="rebanho-numeros">${caixas.map(([n, t]) => `<div><b>${escapar(n)}</b><span>${escapar(t)}</span></div>`).join("")}</div>`;
 
@@ -527,7 +552,8 @@ function desenharRebanho(copia) {
         `${a.meses} ${a.meses === 1 ? "mês" : "meses"}${a.nascimento_aproximado ? " (aprox.)" : ""}`,
         a.prenhe ? `🤰 parto ${dataBr(a.previsao_parto)}` : "",
       ].filter(Boolean).join(" · ");
-      const alertas = (a.alertas || []).map((x) => `<p class="animal-alerta">⚠️ ${escapar(x)}</p>`).join("");
+      const alertas = (a.alertas || []).map((x) => `<p class="animal-alerta">⚠️ ${escapar(x)}</p>`).join("") +
+        textoCarencia(a.animal_id).map((x) => `<p class="animal-alerta">${escapar(x)}</p>`).join("");
       return `<div class="animal">
         <div class="animal-linha"><strong>${escapar(rotulo(a))}</strong><span class="animal-cat">${escapar(CATEGORIAS[a.categoria] || a.categoria)}</span></div>
         <span class="animal-cat">${escapar(extra)}</span>${alertas}
@@ -554,7 +580,7 @@ async function desenharFila() {
   const fila = await minhaFila();
   const pendentes = fila.filter((i) => i.situacao === "pendente");
   const recusadas = fila.filter((i) => i.situacao === "recusada");
-  if (!pendentes.length) $("okLeite").hidden = $("okEvento").hidden = true; // "guardado no aparelho" já subiu
+  if (!pendentes.length) $("okLeite").hidden = $("okEvento").hidden = $("okSanidade").hidden = true; // "guardado no aparelho" já subiu
   $("syncSituacao").textContent = pendentes.length
     ? `⏳ ${pendentes.length} lançamento(s) esperando para subir${navigator.onLine ? "" : " (sem internet)"}.`
     : "✅ Nada esperando para subir.";
@@ -632,7 +658,7 @@ function preencherVacas(copia) {
   const campo = formLeite.elements.vaca;
   const antes = campo.value;
   campo.innerHTML = `<option value="">Escolha a vaca</option>` +
-    vacasEmLactacao.map((a) => `<option value="${a.animal_id}">${escapar(rotulo(a))}</option>`).join("");
+    vacasEmLactacao.map((a) => `<option value="${a.animal_id}">${escapar(rotulo(a))}${carenciasHoje.get(a.animal_id)?.leite ? ` 💊 carência: leite libera em ${dataBr(carenciasHoje.get(a.animal_id).leite)}` : ""}</option>`).join("");
   if (vacasEmLactacao.some((a) => String(a.animal_id) === antes)) campo.value = antes;
   if (!formLeite.elements.data.value) formLeite.elements.data.value = hojeIso();
   formLeite.elements.data.max = hojeIso();
@@ -805,13 +831,220 @@ formEvento.addEventListener("submit", async (e) => {
   }
   erro.hidden = true;
   const resumo = `${NOME_EVENTO[tipo]} de ${rotulo(animal)} em ${dataBr(f.data.value)}${detalhe ? `: ${detalhe}` : ""}`;
-  if (tipo === "saida" && !confirm(`${resumo}\n\nO animal sai do rebanho ativo. Confirma?`)) return;
+  const carne = carenciasHoje.get(animal.animal_id)?.carne;
+  const avisoCarne = tipo === "saida" && carne && ["vendido", "descarte", "consumo"].includes(f.situacao.value) && f.data.value < carne
+    ? `\n\n🥩 ATENÇÃO: carne em carência (${carenciasHoje.get(animal.animal_id).produtos}). Liberada só a partir de ${dataBr(carne)}.`
+    : "";
+  if (tipo === "saida" && !confirm(`${resumo}${avisoCarne}\n\nO animal sai do rebanho ativo. Confirma?`)) return;
   await lancar(fazendaDoRebanho, "rebanho", evento, resumo);
   // limpa o que é de cada animal; mantém o tipo e a data (para lançar o próximo)
   for (const campo of ["animal", "touro_texto", "inseminador", "resultado", "sexo1", "situacao1", "nome1", "sexo2", "situacao2", "nome2", "observacoes"]) f[campo].value = "";
   f.gemeos.checked = false;
   f.sexado.checked = false;
   ajustarEvento();
+  ok.textContent = navigator.onLine ? "Na fila: enviando..." : "📴 Guardado no aparelho: sobe quando a internet voltar.";
+  ok.hidden = false;
+  await desenharFila();
+  if (navigator.onLine) {
+    await atualizarRebanho(fazendaDoRebanho);
+    ok.hidden = true; // o resultado aparece no quadro 🔄 Sincronização
+  }
+});
+
+// ---------- Sanidade: aplicação, doença, exame, procedimento (vários animais de uma vez) ----------
+// lancar_sanidade (script 52) pelo executar_app, operação 'sanidade'. Tudo ou nada: um animal
+// errado desfaz o lote inteiro (o banco diz qual).
+
+const formSanidade = $("formSanidade");
+const GRUPO_DOENCA = { pos_parto: "Pós-parto", mamaria: "Úbere", locomocao: "Casco e aprumos", respiratoria: "Respiratória",
+  digestiva: "Digestiva", parasitaria: "Parasitária", bezerros: "Bezerros", outras: "Outras" };
+const NOME_SAN = { aplicacao: "💉 Aplicação", ocorrencia: "🤒", exame: "🧪", procedimento: "✂️" };
+let sanAnimais = [];
+let sanCadastros = { produtos: [], doencas: [], exames: [], procedimentos: [] };
+const sanMarcados = new Set(); // ids marcados (continua marcado ao trocar o filtro)
+
+function preencherSanidade(rebanho, cadastros) {
+  sanAnimais = [...(rebanho?.valor.animais ?? [])].sort(
+    (a, b) => ORDEM.indexOf(a.categoria) - ORDEM.indexOf(b.categoria) || rotulo(a).localeCompare(rotulo(b), "pt-BR"));
+  const c = cadastros?.valor ?? {};
+  sanCadastros = { produtos: c.produtos ?? [], doencas: c.doencas ?? [], exames: c.exames ?? [], procedimentos: c.procedimentos ?? [] };
+  for (const id of [...sanMarcados]) if (!sanAnimais.some((a) => a.animal_id === id)) sanMarcados.delete(id);
+  const f = formSanidade.elements;
+  const manter = (campo, html) => { const antes = campo.value; campo.innerHTML = html; if ([...campo.options].some((o) => o.value === antes)) campo.value = antes; };
+  // filtro: todos + as categorias que existem
+  const cats = ORDEM.filter((k) => sanAnimais.some((a) => a.categoria === k));
+  manter(f.filtro, `<option value="">Todos os ativos</option>` + cats.map((k) => `<option value="${k}">${CATEGORIAS[k]}</option>`).join(""));
+  manter(f.produto, `<option value="">Escolha</option>` +
+    sanCadastros.produtos.map((p) => `<option value="${p.id}">${escapar(p.nome)} (leite ${p.carencia_leite_dias} d, carne ${p.carencia_carne_dias} d)</option>`).join("") +
+    `<option value="novo">➕ Produto novo...</option>`);
+  let grupo = "";
+  manter(f.doenca, `<option value="">Escolha</option>` + sanCadastros.doencas.map((d) => {
+    const abre = d.grupo !== grupo ? `${grupo ? "</optgroup>" : ""}<optgroup label="${GRUPO_DOENCA[d.grupo] || d.grupo}">` : "";
+    grupo = d.grupo;
+    return `${abre}<option value="${d.codigo}">${escapar(d.nome)}</option>`;
+  }).join("") + (grupo ? "</optgroup>" : ""));
+  manter(f.exame, `<option value="">Escolha</option>` + sanCadastros.exames.map((x) => `<option value="${x.codigo}">${escapar(x.nome)}</option>`).join(""));
+  manter(f.procedimento, `<option value="">Escolha</option>` + sanCadastros.procedimentos.map((x) => `<option value="${x.codigo}">${escapar(x.nome)}</option>`).join(""));
+  if (!f.data.value) f.data.value = hojeIso();
+  f.data.max = hojeIso();
+  ajustarSanidade();
+}
+
+function desenharSanLista() {
+  const filtro = formSanidade.elements.filtro.value;
+  const lista = sanAnimais.filter((a) => !filtro || a.categoria === filtro);
+  $("sanLista").innerHTML = lista.length
+    ? lista.map((a) => `<label class="marcar"><input type="checkbox" name="animal" value="${a.animal_id}"${sanMarcados.has(a.animal_id) ? " checked" : ""}>
+        ${escapar(rotulo(a))} <span class="animal-cat">${CATEGORIAS[a.categoria] || a.categoria}${carenciasHoje.get(a.animal_id) ? " 💊" : ""}</span></label>`).join("")
+    : `<p class="animal-cat">Nenhum animal.</p>`;
+  $("sanContagem").textContent = `${sanMarcados.size} marcado(s)`;
+}
+
+// Mostra só os campos do tipo escolhido.
+function ajustarSanidade() {
+  const f = formSanidade.elements;
+  const tipo = f.tipo.value;
+  const comAplicacao = tipo === "aplicacao" || (tipo === "ocorrencia" && f.tratou.checked);
+  for (const bloco of formSanidade.querySelectorAll("[data-san]")) {
+    bloco.hidden = !(bloco.dataset.san === tipo || (bloco.dataset.san === "aplicacao" && comAplicacao));
+  }
+  const doenca = sanCadastros.doencas.find((d) => d.codigo === f.doenca.value);
+  formSanidade.querySelector(".san-quartos").hidden = !doenca?.pede_quarto;
+  const novo = f.produto.value === "novo";
+  formSanidade.querySelector(".san-produto-novo").hidden = !novo;
+  const produto = sanCadastros.produtos.find((p) => String(p.id) === f.produto.value);
+  $("sanCarenciaBula").textContent = produto
+    ? `Bula: leite ${produto.carencia_leite_dias} dia(s), carne ${produto.carencia_carne_dias} dia(s). Só aumente se o veterinário mandar.`
+    : "";
+  const exame = sanCadastros.exames.find((x) => x.codigo === f.exame.value);
+  formSanidade.querySelector('[data-exame="pos_neg"]').hidden = exame?.tipo_resultado !== "pos_neg";
+  formSanidade.querySelector('[data-exame="valor"]').hidden = exame?.tipo_resultado !== "valor";
+  $("sanValorTitulo").textContent = exame?.unidade ? `Valor (${exame.unidade})` : "Valor";
+  desenharSanLista();
+}
+
+formSanidade.addEventListener("change", (e) => {
+  const f = formSanidade.elements;
+  if (e.target.name === "animal") {
+    const id = Number(e.target.value);
+    if (e.target.checked) sanMarcados.add(id); else sanMarcados.delete(id);
+    $("sanContagem").textContent = `${sanMarcados.size} marcado(s)`;
+    return;
+  }
+  if (e.target.name === "produto") {
+    // produto da lista: carência da bula já preenchida (pode aumentar)
+    const p = sanCadastros.produtos.find((x) => String(x.id) === f.produto.value);
+    f.car_leite.value = p ? p.carencia_leite_dias : "";
+    f.car_carne.value = p ? p.carencia_carne_dias : "";
+  }
+  if (["tipo", "tratou", "doenca", "produto", "exame", "filtro"].includes(e.target.name)) ajustarSanidade();
+});
+
+formSanidade.addEventListener("click", (e) => {
+  const acao = e.target.dataset?.marcar;
+  if (!acao) return;
+  for (const caixa of $("sanLista").querySelectorAll("input[name=animal]")) {
+    caixa.checked = acao === "todos";
+    if (caixa.checked) sanMarcados.add(Number(caixa.value)); else sanMarcados.delete(Number(caixa.value));
+  }
+  $("sanContagem").textContent = `${sanMarcados.size} marcado(s)`;
+});
+
+const numero = (texto) => (texto.trim() === "" ? null : Number(texto.trim().replace(",", ".")));
+
+// Campos da aplicação (aplicação avulsa ou tratamento da doença). Devolve [dados, problema, nomeDoProduto].
+function dadosAplicacao(f) {
+  const dados = { dose: numero(f.dose.value), unidade: f.unidade.value, via: f.via.value || null,
+    dias_tratamento: Number(f.dias.value) || 1, aplicado_por: f.aplicado_por.value.trim() || null };
+  const leite = f.car_leite.value === "" ? null : Number(f.car_leite.value);
+  const carne = f.car_carne.value === "" ? null : Number(f.car_carne.value);
+  if (Number.isNaN(dados.dose) || (dados.dose != null && dados.dose <= 0)) return [null, "Dose: um número maior que zero (ou deixe vazio)."];
+  if (dados.dias_tratamento < 1 || dados.dias_tratamento > 60) return [null, "Dias de tratamento: de 1 a 60."];
+  if (f.produto.value === "novo") {
+    const nome = f.novo_nome.value.trim();
+    if (!nome) return [null, "Escreva o nome do produto novo."];
+    if (leite == null || carne == null) return [null, "Produto novo: informe a carência do leite e da carne (0 se a bula não tiver)."];
+    dados.produto_novo = { nome, tipo: f.novo_tipo.value, carencia_leite_dias: leite, carencia_carne_dias: carne };
+    return [dados, "", nome];
+  }
+  const p = sanCadastros.produtos.find((x) => String(x.id) === f.produto.value);
+  if (!p) return [null, "Escolha o produto."];
+  if ((leite != null && leite < p.carencia_leite_dias) || (carne != null && carne < p.carencia_carne_dias)) {
+    return [null, `A carência não pode ser menor que a da bula (leite ${p.carencia_leite_dias} d, carne ${p.carencia_carne_dias} d).`];
+  }
+  Object.assign(dados, { produto_id: p.id, carencia_leite_dias: leite, carencia_carne_dias: carne });
+  return [dados, "", p.nome];
+}
+
+formSanidade.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = formSanidade.elements;
+  const erro = $("erroSanidade");
+  const ok = $("okSanidade");
+  ok.hidden = true;
+  const tipo = f.tipo.value;
+  const animais = sanAnimais.filter((a) => sanMarcados.has(a.animal_id));
+  let problema = "";
+  let evento = { tipo, data: f.data.value, animais: animais.map((a) => a.animal_id), observacoes: f.observacoes.value.trim() || null };
+  let oque = "";
+  if (!animais.length) problema = "Marque pelo menos um animal.";
+  else if (!f.data.value) problema = "Informe a data.";
+  else if (f.data.value > hojeIso()) problema = "A data não pode ser no futuro.";
+  else if (tipo === "aplicacao") {
+    const [dados, p, nome] = dadosAplicacao(f);
+    problema = p;
+    Object.assign(evento, dados);
+    oque = nome;
+  } else if (tipo === "ocorrencia") {
+    const doenca = sanCadastros.doencas.find((d) => d.codigo === f.doenca.value);
+    const quartos = [...formSanidade.querySelectorAll("input[name=quarto]:checked")].map((x) => x.value);
+    if (!doenca) problema = "Escolha a doença.";
+    else if (doenca.pede_quarto && !quartos.length) problema = "Marque o(s) quarto(s).";
+    else {
+      Object.assign(evento, { doenca: doenca.codigo, quartos: doenca.pede_quarto ? quartos : null, gravidade: Number(f.gravidade.value) || null });
+      oque = doenca.nome + (doenca.pede_quarto ? ` (${quartos.join(", ")})` : "");
+      if (f.tratou.checked) {
+        const [dados, p, nome] = dadosAplicacao(f);
+        problema = p;
+        evento.tratamento = dados;
+        oque += `, tratado com ${nome}`;
+      }
+    }
+  } else if (tipo === "exame") {
+    const exame = sanCadastros.exames.find((x) => x.codigo === f.exame.value);
+    const valor = numero(f.valor.value);
+    if (!exame) problema = "Escolha o exame.";
+    else if (exame.tipo_resultado === "pos_neg" && !f.resultado.value) problema = "Escolha o resultado.";
+    else if (exame.tipo_resultado === "valor" && (valor == null || Number.isNaN(valor))) problema = `Informe o valor (${exame.unidade}).`;
+    else {
+      Object.assign(evento, { exame: exame.codigo, resultado: exame.tipo_resultado === "pos_neg" ? f.resultado.value : null,
+        valor: exame.tipo_resultado === "valor" ? valor : null, detalhe: f.detalhe.value.trim() || null });
+      oque = `${exame.nome}${evento.resultado ? ` ${evento.resultado}` : ""}${evento.valor != null ? ` ${evento.valor.toLocaleString("pt-BR")} ${exame.unidade}` : ""}`;
+    }
+  } else {
+    const proc = sanCadastros.procedimentos.find((x) => x.codigo === f.procedimento.value);
+    if (!proc) problema = "Escolha o procedimento.";
+    else {
+      evento.procedimento = proc.codigo;
+      oque = proc.nome;
+    }
+  }
+  if (problema) {
+    erro.textContent = problema;
+    erro.hidden = false;
+    return;
+  }
+  erro.hidden = true;
+  const quem = animais.length === 1 ? rotulo(animais[0]) : `${animais.length} animais`;
+  const resumo = `${NOME_SAN[tipo]} ${oque} em ${quem} (${dataBr(f.data.value)})`;
+  await lancar(fazendaDoRebanho, "sanidade", evento, resumo);
+  // limpa os animais marcados; mantém tipo, data e produto (para o próximo lote)
+  sanMarcados.clear();
+  for (const caixa of formSanidade.querySelectorAll("input[name=quarto]")) caixa.checked = false;
+  f.observacoes.value = "";
+  f.detalhe.value = "";
+  f.valor.value = "";
+  desenharSanLista();
   ok.textContent = navigator.onLine ? "Na fila: enviando..." : "📴 Guardado no aparelho: sobe quando a internet voltar.";
   ok.hidden = false;
   await desenharFila();

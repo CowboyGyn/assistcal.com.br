@@ -11,14 +11,16 @@ export const GERAL = 0;
 
 // Rebanho: animais ativos com categoria/alertas (view categoria_animal) + o painel (script 44).
 export async function baixarRebanho(fazenda) {
-  const [animais, painel] = await Promise.all([
+  const [animais, painel, carencias] = await Promise.all([
     consultar("categoria_animal", {
       select: "animal_id,brinco,nome,sexo,data_nascimento,nascimento_aproximado,meses,categoria,alertas,prenhe,previsao_parto",
       fazenda_id: `eq.${fazenda}`,
     }),
     chamar("painel_rebanho", { p_fazenda: fazenda }),
+    // quem está em carência (script 52): o dia em que o leite/carne libera
+    consultar("carencias_ativas", { select: "animal_id,leite_liberado_em,carne_liberada_em,produtos", fazenda_id: `eq.${fazenda}` }),
   ]);
-  const rebanho = { animais, painel };
+  const rebanho = { animais, painel, carencias };
   await guardar(fazenda, "rebanho", rebanho);
   return rebanho;
 }
@@ -45,14 +47,20 @@ export async function baixarDespesas(fazenda) {
 
 // Cadastros: plano de contas e centros (gerais) + touros e motivos de saída (para lançar no rebanho).
 export async function baixarCadastros(fazenda) {
-  const [plano, centros, touros, motivos] = await Promise.all([
+  const [plano, centros, touros, motivos, produtos, doencas, exames, procedimentos] = await Promise.all([
     consultar("plano_contas", { select: "id,codigo,nome,tipo,natureza", analitica: "eq.true", ativa: "eq.true", order: "codigo" }),
     consultar("centros_custo", { select: "id,nome", ativo: "eq.true", order: "nome" }),
     consultar("touros", { select: "id,nome,codigo,raca,fracao_holandes", fazenda_id: `eq.${fazenda}`, ativo: "eq.true", order: "nome" }),
     consultar("motivos_saida", { select: "codigo,grupo,situacao,nome", ativo: "eq.true", order: "situacao,nome" }),
+    // sanidade (script 52): produtos da fazenda e as listas padronizadas
+    consultar("produtos_sanitarios", { select: "id,nome,tipo,carencia_leite_dias,carencia_carne_dias", fazenda_id: `eq.${fazenda}`, ativo: "eq.true", order: "nome" }),
+    consultar("doencas_sanitarias", { select: "codigo,grupo,nome,pede_quarto", ativo: "eq.true", order: "grupo,nome" }),
+    consultar("exames_sanitarios_lista", { select: "codigo,nome,tipo_resultado,unidade", ativo: "eq.true", order: "nome" }),
+    consultar("procedimentos_lista", { select: "codigo,nome,sexo", ativo: "eq.true", order: "nome" }),
   ]);
-  await Promise.all([guardar(GERAL, "plano", { plano, centros }), guardar(fazenda, "cadastros", { touros, motivos })]);
-  return { plano, centros, touros, motivos };
+  const cadastros = { touros, motivos, produtos, doencas, exames, procedimentos };
+  await Promise.all([guardar(GERAL, "plano", { plano, centros }), guardar(fazenda, "cadastros", cadastros)]);
+  return { plano, centros, ...cadastros };
 }
 
 // Gerencial (só o financeiro recebe: para os outros as regras do banco devolvem listas vazias):
