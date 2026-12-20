@@ -231,7 +231,15 @@ async function mostrarVersao() {
 }
 mostrarVersao();
 
-if ("serviceWorker" in navigator && location.protocol !== "file:") {
+// No computador de desenvolvimento (localhost) o service worker fica DESLIGADO: senão ele entrega
+// a cópia velha dos arquivos e as mudanças não aparecem com F5. Também apaga o que ficou de antes.
+const DESENVOLVIMENTO = ["localhost", "127.0.0.1"].includes(location.hostname);
+if (DESENVOLVIMENTO && "serviceWorker" in navigator) {
+  navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
+  if ("caches" in window) caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => {});
+}
+
+if (!DESENVOLVIMENTO && "serviceWorker" in navigator && location.protocol !== "file:") {
   // Quando uma versão nova do app assume, recarrega uma vez para mostrar as mudanças.
   // Na primeira instalação não há controle anterior, então não recarrega.
   if (navigator.serviceWorker.controller) {

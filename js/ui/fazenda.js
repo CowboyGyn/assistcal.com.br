@@ -2,8 +2,9 @@
 // A lista de fazendas e a escolhida ficam guardadas no aparelho (abre sem internet).
 import { $, escapar } from "./comum.js";
 import { entrar, sair, sessao, consultar, trocarSenha, pedirLinkSenha, voltaDoLink, ErroFazenda } from "../fazenda/api.js";
-import { ler, apagarTudo } from "../fazenda/local.js";
-import { baixarTudo, GERAL } from "../fazenda/carga.js";
+import { ler, apagarTudo, lerFila } from "../fazenda/local.js";
+import { lancar, sincronizar, descartar } from "../fazenda/sincronizar.js";
+import { GERAL } from "../fazenda/carga.js";
 import { calcularDre, mesesDoDre } from "../fazenda/dre.js";
 
 const CHAVE_PERFIL = "minha-fazenda:perfil"; // { nome, fazendas: [{id, nome}], em }
@@ -146,6 +147,9 @@ $("fazendaLista").addEventListener("change", (e) => {
 });
 
 $("btnFazendaSair").addEventListener("click", async () => {
+  const pendentes = (await minhaFila()).filter((i) => i.situacao === "pendente").length;
+  if (pendentes && !confirm(`Há ${pendentes} lançamento(s) que ainda NÃO subiram para o banco.\n` +
+                            "Se sair agora, eles serão PERDIDOS. Sair mesmo assim?")) return;
   await sair();
   await apagarTudo().catch(() => {}); // as cópias da fazenda não ficam no aparelho
   try {
@@ -168,6 +172,8 @@ let fazendaDoRebanho = null; // para não desenhar a fazenda errada se a pessoa 
 let baixando = null; // fazenda que está sendo baixada agora (não baixa a mesma duas vezes ao mesmo tempo)
 
 async function carregarRebanho(fazenda) {
+  $("fazendaSync").hidden = !fazenda;
+  $("formLeite").hidden = !fazenda;
   $("fazendaRebanho").hidden = !fazenda;
   $("fazendaDespesas").hidden = !fazenda;
   $("fazendaGerencial").hidden = !fazenda;
@@ -189,19 +195,24 @@ async function atualizarRebanho(fazenda) {
   const situacao = $("rebanhoSituacao");
   const botao = $("btnFazendaAtualizar");
   botao.disabled = true;
-  botao.textContent = "Atualizando...";
+  botao.textContent = "Sincronizando...";
   try {
-    const erros = await baixarTudo(fazenda); // rebanho, despesas e cadastros
+    const r = await sincronizar(fazenda); // 1) sobe a fila  2) baixa tudo de novo
+    mostrarResultado(r);
     if (fazendaDoRebanho === fazenda) await desenharTudo(fazenda);
-    if (erros.length) throw erros[0];
+    if (r.parou === "sessao") throw new ErroFazenda("Seu acesso venceu: entre de novo para enviar a fila.", { sessaoVencida: true });
+    const erro = r.errosDownload.find((e) => e && !e.semInternet);
+    if (erro) throw erro;
+    if (r.parou === "internet") throw new ErroFazenda("Sem internet.", { semInternet: true });
   } catch (erro) {
     if (fazendaDoRebanho === fazenda) {
       situacao.textContent = (erro.semInternet ? "📴 Sem internet. " : `❌ ${erro.message} `) + situacao.textContent;
     }
+    if (erro.sessaoVencida && !sessao()) mostrar(); // volta para o login (a fila continua guardada)
   } finally {
     baixando = null;
     botao.disabled = false;
-    botao.textContent = "Atualizar agora";
+    botao.textContent = "Sincronizar agora";
   }
 }
 
@@ -213,7 +224,9 @@ async function desenharTudo(fazenda) {
     lerCopia(fazenda, "gerencial"),
   ]);
   if (fazendaDoRebanho !== fazenda) return; // trocou de fazenda no meio
+  await desenharFila();
   desenharRebanho(rebanho);
+  preencherVacas(rebanho);
   desenharDespesas(despesas, plano, cadastros);
   desenharGerencial(gerencial);
 }
@@ -372,6 +385,123 @@ function desenharRebanho(copia) {
 
 $("btnFazendaAtualizar").addEventListener("click", () => {
   if (fazendaDoRebanho) atualizarRebanho(fazendaDoRebanho);
+});
+
+// ---------- Sincronização: fila e resultado ----------
+
+const SYNC_MS = 5 * 60 * 1000; // de 5 em 5 minutos, com o app aberto e internet
+
+async function minhaFila() {
+  const s = sessao();
+  if (!s) return [];
+  return (await lerFila().catch(() => [])).filter((i) => i.usuario === s.usuario.id);
+}
+
+async function desenharFila() {
+  const fila = await minhaFila();
+  const pendentes = fila.filter((i) => i.situacao === "pendente");
+  const recusadas = fila.filter((i) => i.situacao === "recusada");
+  if (!pendentes.length) $("okLeite").hidden = true; // "guardado no aparelho" já subiu
+  $("syncSituacao").textContent = pendentes.length
+    ? `⏳ ${pendentes.length} lançamento(s) esperando para subir${navigator.onLine ? "" : " (sem internet)"}.`
+    : "✅ Nada esperando para subir.";
+  $("syncFila").innerHTML = [
+    ...pendentes.map((i) => `<div class="animal"><strong>⏳ ${escapar(i.resumo)}</strong>
+      <span class="animal-cat">lançado em ${quando(i.criada_em)}</span></div>`),
+    ...recusadas.map((i) => `<div class="animal"><strong>❌ ${escapar(i.resumo)}</strong>
+      <p class="animal-alerta">O banco recusou: ${escapar(i.erro)}</p>
+      <button type="button" class="link" data-descartar="${i.codigo}">Descartar (já vi)</button></div>`),
+  ].join("");
+}
+
+function mostrarResultado(r) {
+  const linhas = [
+    ...r.enviados.map(({ item, resposta }) => {
+      const alertas = (resposta.alertas || []).flat().filter(Boolean);
+      return `<p class="aviso ok">✅ Gravado: ${escapar(item.resumo)}${alertas.map((a) => `<br>⚠️ ${escapar(a)}`).join("")}</p>`;
+    }),
+    ...r.recusados.map(({ item, erro }) => `<p class="aviso atencao">❌ ${escapar(item.resumo)}: ${escapar(erro)}</p>`),
+  ];
+  if (linhas.length) $("syncMensagem").innerHTML = linhas.join("");
+}
+
+$("syncFila").addEventListener("click", async (e) => {
+  const codigo = e.target.dataset?.descartar;
+  if (!codigo) return;
+  await descartar(codigo);
+  await desenharFila();
+});
+
+// Sincroniza sozinho: quando a internet volta e de tempos em tempos.
+window.addEventListener("online", () => {
+  if (fazendaDoRebanho && sessao()) atualizarRebanho(fazendaDoRebanho);
+});
+window.addEventListener("offline", () => desenharFila());
+setInterval(() => {
+  if (fazendaDoRebanho && sessao() && navigator.onLine && document.visibilityState === "visible") {
+    atualizarRebanho(fazendaDoRebanho);
+  }
+}, SYNC_MS);
+
+// ---------- Lançar leite (entra na fila; sobe na hora se houver internet) ----------
+
+const formLeite = $("formLeite");
+const hojeIso = () => {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); // data local
+};
+let vacasEmLactacao = [];
+
+function preencherVacas(copia) {
+  vacasEmLactacao = (copia?.valor.animais ?? [])
+    .filter((a) => a.categoria === "vaca_lactacao")
+    .sort((a, b) => rotulo(a).localeCompare(rotulo(b), "pt-BR"));
+  const campo = formLeite.elements.vaca;
+  const antes = campo.value;
+  campo.innerHTML = `<option value="">Escolha a vaca</option>` +
+    vacasEmLactacao.map((a) => `<option value="${a.animal_id}">${escapar(rotulo(a))}</option>`).join("");
+  if (vacasEmLactacao.some((a) => String(a.animal_id) === antes)) campo.value = antes;
+  if (!formLeite.elements.data.value) formLeite.elements.data.value = hojeIso();
+  formLeite.elements.data.max = hojeIso();
+}
+
+formLeite.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const erro = $("erroLeite");
+  const ok = $("okLeite");
+  ok.hidden = true;
+  const f = formLeite.elements;
+  const vaca = vacasEmLactacao.find((a) => String(a.animal_id) === f.vaca.value);
+  const litros = Number(f.litros.value.trim().replace(",", "."));
+  let problema = "";
+  if (!vaca) problema = "Escolha a vaca.";
+  else if (!f.data.value) problema = "Informe a data.";
+  else if (f.data.value > hojeIso()) problema = "A data não pode ser no futuro.";
+  else if (!f.litros.value.trim() || Number.isNaN(litros) || litros < 0 || litros > 80) problema = "Litros: um número de 0 a 80.";
+  if (problema) {
+    erro.textContent = problema;
+    erro.hidden = false;
+    return;
+  }
+  erro.hidden = true;
+  const ordenha = f.ordenha.value ? Number(f.ordenha.value) : null;
+  const resumo = `🥛 ${rotulo(vaca)}: ${litros.toLocaleString("pt-BR")} L (${ordenha ? `${ordenha}ª ordenha` : "total do dia"}) em ${dataBr(f.data.value)}`;
+  await lancar(fazendaDoRebanho, "rebanho", {
+    tipo: "pesagem_leite",
+    data: f.data.value,
+    ordenha,
+    pesagens: [{ vaca_id: vaca.animal_id, litros }],
+  }, resumo);
+  // próxima vaca: mantém data e ordenha
+  f.vaca.value = "";
+  f.litros.value = "";
+  ok.textContent = navigator.onLine ? "Na fila: enviando..." : "📴 Guardado no aparelho: sobe quando a internet voltar.";
+  ok.hidden = false;
+  await desenharFila();
+  if (navigator.onLine) {
+    await atualizarRebanho(fazendaDoRebanho);
+    ok.hidden = true; // o resultado aparece no quadro 🔄 Sincronização
+  }
 });
 
 // ---------- Senha ----------

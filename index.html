@@ -923,10 +923,45 @@
           <p id="fazendaEscolhida" class="fazenda-escolhida"></p>
           <p id="fazendaAtualizado" class="login-texto"></p>
         </div>
+        <div id="fazendaSync" class="cartao" hidden>
+          <div class="rebanho-topo">
+            <strong>🔄 Sincronização</strong>
+            <button type="button" id="btnFazendaAtualizar" class="link">Sincronizar agora</button>
+          </div>
+          <p id="syncSituacao" class="login-texto"></p>
+          <div id="syncMensagem"></div>
+          <div id="syncFila" class="rebanho-lista"></div>
+        </div>
+        <form id="formLeite" class="cartao" novalidate hidden>
+          <strong>🥛 Lançar leite</strong>
+          <label class="campo">
+            <span>Vaca (em lactação)</span>
+            <select name="vaca" required></select>
+          </label>
+          <label class="campo">
+            <span>Data</span>
+            <input name="data" type="date" required>
+          </label>
+          <label class="campo">
+            <span>Ordenha</span>
+            <select name="ordenha">
+              <option value="">Total do dia</option>
+              <option value="1">1ª ordenha</option>
+              <option value="2">2ª ordenha</option>
+              <option value="3">3ª ordenha</option>
+            </select>
+          </label>
+          <label class="campo">
+            <span>Litros</span>
+            <input name="litros" type="text" inputmode="decimal" autocomplete="off" required>
+          </label>
+          <p id="erroLeite" class="erro" role="alert" hidden></p>
+          <p id="okLeite" class="aviso ok" hidden></p>
+          <button type="submit" class="primario">Lançar</button>
+        </form>
         <div id="fazendaRebanho" class="cartao" hidden>
           <div class="rebanho-topo">
             <strong>🐄 Rebanho</strong>
-            <button type="button" id="btnFazendaAtualizar" class="link">Atualizar agora</button>
           </div>
           <p id="rebanhoSituacao" class="login-texto"></p>
           <div id="rebanhoResumo"></div>

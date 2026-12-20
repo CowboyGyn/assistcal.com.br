@@ -48,7 +48,26 @@ export function ler(fazenda, assunto) {
   return operar("dados", "readonly", (g) => g.get(chave(fazenda, assunto)));
 }
 
-// Ao sair do Minha Fazenda: apaga as cópias do aparelho (outra pessoa pode usar o mesmo celular).
-export function apagarTudo() {
-  return operar("dados", "readwrite", (g) => g.clear());
+// Ao sair do Minha Fazenda: apaga as cópias E a fila do aparelho (outra pessoa pode usar o mesmo celular).
+export async function apagarTudo() {
+  await operar("dados", "readwrite", (g) => g.clear());
+  await operar("fila", "readwrite", (g) => g.clear());
+}
+
+// ---------- Fila: o que foi lançado no aparelho e ainda não subiu ----------
+// Item: { codigo (uuid), usuario, fazenda, operacao, dados, resumo (texto para a tela),
+//         criada_em, situacao: "pendente" | "recusada", erro (motivo do banco) }
+
+export function enfileirar(item) {
+  return operar("fila", "readwrite", (g) => g.put(item));
+}
+
+// A fila inteira, na ordem em que foi lançada.
+export async function lerFila() {
+  const itens = (await operar("fila", "readonly", (g) => g.getAll())) ?? [];
+  return itens.sort((a, b) => a.criada_em.localeCompare(b.criada_em));
+}
+
+export function tirarDaFila(codigo) {
+  return operar("fila", "readwrite", (g) => g.delete(codigo));
 }
