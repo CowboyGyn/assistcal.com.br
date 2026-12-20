@@ -30,6 +30,7 @@ const ARQUIVOS = [
   "js/fazenda/api.js",
   "js/fazenda/local.js",
   "js/fazenda/carga.js",
+  "js/fazenda/dre.js",
   "js/calc/rebanho.js",
   "js/calc/previsao.js",
   "js/calc/corte.js",

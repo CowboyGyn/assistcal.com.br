@@ -54,8 +54,26 @@ export async function baixarCadastros(fazenda) {
   return { plano, centros, touros, motivos };
 }
 
+// Gerencial (só o financeiro recebe: para os outros as regras do banco devolvem listas vazias):
+// DRE por mês (view dre_mensal), litros vendidos por mês e saldo de cada conta.
+export async function baixarGerencial(fazenda) {
+  const [dre, litros, saldos] = await Promise.all([
+    consultar("dre_mensal", { select: "competencia,linha,centro_nome,valor", fazenda_id: `eq.${fazenda}` }),
+    consultar("litros_competencia", { select: "competencia,litros", fazenda_id: `eq.${fazenda}` }),
+    consultar("saldo_contas", { select: "id,nome,tipo,saldo_atual", fazenda_id: `eq.${fazenda}`, order: "id" }),
+  ]);
+  const dados = { dre, litros, saldos };
+  await guardar(fazenda, "gerencial", dados);
+  return dados;
+}
+
 // Tudo de uma vez. Um assunto que falha não impede os outros; devolve os erros (vazio = tudo certo).
 export async function baixarTudo(fazenda) {
-  const resultados = await Promise.allSettled([baixarRebanho(fazenda), baixarDespesas(fazenda), baixarCadastros(fazenda)]);
+  const resultados = await Promise.allSettled([
+    baixarRebanho(fazenda),
+    baixarDespesas(fazenda),
+    baixarCadastros(fazenda),
+    baixarGerencial(fazenda),
+  ]);
   return resultados.filter((r) => r.status === "rejected").map((r) => r.reason);
 }

@@ -4,6 +4,7 @@ import { $, escapar } from "./comum.js";
 import { entrar, sair, sessao, consultar, trocarSenha, pedirLinkSenha, voltaDoLink, ErroFazenda } from "../fazenda/api.js";
 import { ler, apagarTudo } from "../fazenda/local.js";
 import { baixarTudo, GERAL } from "../fazenda/carga.js";
+import { calcularDre, mesesDoDre } from "../fazenda/dre.js";
 
 const CHAVE_PERFIL = "minha-fazenda:perfil"; // { nome, fazendas: [{id, nome}], em }
 const CHAVE_ESCOLHIDA = "minha-fazenda:fazenda"; // id da fazenda escolhida
@@ -169,6 +170,7 @@ let baixando = null; // fazenda que está sendo baixada agora (não baixa a mesm
 async function carregarRebanho(fazenda) {
   $("fazendaRebanho").hidden = !fazenda;
   $("fazendaDespesas").hidden = !fazenda;
+  $("fazendaGerencial").hidden = !fazenda;
   if (!fazenda) return;
   if (fazendaDoRebanho !== fazenda) {
     $("rebanhoResumo").innerHTML = "";
@@ -206,13 +208,93 @@ async function atualizarRebanho(fazenda) {
 // Desenha tudo a partir das cópias do aparelho (não precisa de internet).
 async function desenharTudo(fazenda) {
   const lerCopia = (f, assunto) => ler(f, assunto).catch(() => undefined);
-  const [rebanho, despesas, plano, cadastros] = await Promise.all([
+  const [rebanho, despesas, plano, cadastros, gerencial] = await Promise.all([
     lerCopia(fazenda, "rebanho"), lerCopia(fazenda, "despesas"), lerCopia(GERAL, "plano"), lerCopia(fazenda, "cadastros"),
+    lerCopia(fazenda, "gerencial"),
   ]);
   if (fazendaDoRebanho !== fazenda) return; // trocou de fazenda no meio
   desenharRebanho(rebanho);
   desenharDespesas(despesas, plano, cadastros);
+  desenharGerencial(gerencial);
 }
+
+// ---------- Gerencial: saldos e DRE (cópia da última sincronização) ----------
+
+let copiaGerencial = null;
+const mesBr = (iso) => `${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+const valorBr = (v) => `<span class="${v < 0 ? "negativo" : ""}">${brl(v)}</span>`;
+const litroBr = (v) => (v == null ? "-" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 }));
+
+function desenharGerencial(copia) {
+  copiaGerencial = copia;
+  const situacao = $("gerencialSituacao");
+  const campoMes = $("gerencialMesCampo");
+  if (!copia) {
+    situacao.textContent = navigator.onLine ? "Baixando..." : "📴 Ainda não baixado neste aparelho.";
+    $("gerencialSaldos").innerHTML = "";
+    $("gerencialDre").innerHTML = "";
+    campoMes.hidden = true;
+    return;
+  }
+  const { dre, saldos } = copia.valor;
+  if (!dre.length && !saldos.length) {
+    situacao.textContent = "Sem dados gerenciais (ou você não é do financeiro desta fazenda).";
+    $("gerencialSaldos").innerHTML = "";
+    $("gerencialDre").innerHTML = "";
+    campoMes.hidden = true;
+    return;
+  }
+  situacao.textContent = `Números da última sincronização (${quando(copia.em)}). Lançamentos novos entram quando sincronizar.`;
+
+  const total = saldos.reduce((s, c) => s + Number(c.saldo_atual), 0);
+  $("gerencialSaldos").innerHTML = saldos.length
+    ? `<table class="tabela-dre"><tbody>
+        ${saldos.map((c) => `<tr><td>${escapar(c.nome)}</td><td class="num">${valorBr(Number(c.saldo_atual))}</td></tr>`).join("")}
+        <tr class="total"><td>Saldo total</td><td class="num">${valorBr(total)}</td></tr>
+      </tbody></table>`
+    : "";
+
+  const meses = mesesDoDre(dre);
+  campoMes.hidden = !meses.length;
+  const seletor = $("gerencialMes");
+  const antes = seletor.value;
+  seletor.innerHTML = meses.map((m) => `<option value="${m}">${mesBr(m)}</option>`).join("");
+  if (meses.includes(antes)) seletor.value = antes;
+  desenharDre();
+}
+
+function desenharDre() {
+  const caixa = $("gerencialDre");
+  const mes = $("gerencialMes").value;
+  if (!copiaGerencial || !mes) {
+    caixa.innerHTML = "";
+    return;
+  }
+  const { dre, litros } = copiaGerencial.valor;
+  const l = litros.find((x) => x.competencia === mes);
+  const d = calcularDre(dre, mes, l ? Number(l.litros) : 0);
+  const linha = (nome, v, classe = "", porLitro = null) =>
+    `<tr class="${classe}"><td>${escapar(nome)}</td><td class="num">${valorBr(v)}</td><td class="num">${litroBr(porLitro)}</td></tr>`;
+  const sub = (itens) => itens.map((i) => linha(i.nome, i.valor, "sub", d.litros ? i.valor / d.litros : null)).join("");
+  caixa.innerHTML = `
+    <p class="login-texto">${d.litros ? `Litros vendidos: ${d.litros.toLocaleString("pt-BR")}` : "Sem demonstrativo de leite neste mês (sem R$/litro)."}</p>
+    <table class="tabela-dre">
+      <tr><td></td><td class="num">R$</td><td class="num">R$/L</td></tr>
+      ${sub(d.receitas)}${linha("Receita bruta", d.receitaBruta, "total", d.litros ? d.receitaBruta / d.litros : null)}
+      ${sub(d.impostos)}${linha("Receita líquida", d.receitaLiquida, "total", d.porLitro.receitaLiquida)}
+      ${sub(d.custos)}${linha("COE", d.coe, "total", d.porLitro.coe)}
+      ${linha("Margem bruta", d.margemBruta, "total", d.porLitro.margemBruta)}
+      ${sub(d.financeiro)}${linha("Resultado do mês", d.resultado, "total", d.porLitro.resultado)}
+    </table>
+    ${d.coePorCentro.length ? `<p class="login-texto">COE por centro: ${d.coePorCentro.map((c) => `${escapar(c.centro)} ${Math.round(c.pct)}%`).join(" · ")}</p>` : ""}
+    <p class="login-texto">${[
+      d.pctAlimentacao != null ? `Alimentação no COE: ${Math.round(d.pctAlimentacao)}%` : "",
+      d.pctMargem != null ? `Margem bruta sobre a receita: ${d.pctMargem.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%` : "",
+    ].filter(Boolean).join(" · ")}</p>
+    <p class="login-texto">⚠️ COT ainda não calculado (falta depreciação e pró-labore).</p>`;
+}
+
+$("gerencialMes").addEventListener("change", desenharDre);
 
 const brl = (v) => Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const ORIGEM = { whatsapp: "WhatsApp", audio: "áudio", texto: "texto", foto: "foto", manual: "manual", extrato: "extrato" };

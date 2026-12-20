@@ -751,3 +751,9 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 .animal-cat { font-size: 0.82rem; color: var(--texto-suave); }
 .animal-alerta { margin: 4px 0 0; font-size: 0.8rem; color: var(--alerta); }
 @media (prefers-color-scheme: dark) { .animal-alerta { color: #f0c36a; } }
+.tabela-dre { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; }
+.tabela-dre td { padding: 4px 2px; border-bottom: 1px solid var(--borda); }
+.tabela-dre td.num { text-align: right; white-space: nowrap; }
+.tabela-dre tr.total td { font-weight: 700; border-top: 2px solid var(--borda); }
+.tabela-dre tr.sub td:first-child { padding-left: 14px; color: var(--texto-suave); }
+.negativo { color: var(--erro); }
