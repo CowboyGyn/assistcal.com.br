@@ -3,7 +3,7 @@
 import { $, escapar } from "./comum.js";
 import { entrar, sair, sessao, consultar, trocarSenha, pedirLinkSenha, voltaDoLink, ErroFazenda } from "../fazenda/api.js";
 import { ler, apagarTudo, lerFila } from "../fazenda/local.js";
-import { lancar, sincronizar, descartar } from "../fazenda/sincronizar.js";
+import { lancar, sincronizar, descartar, jaViNovidades } from "../fazenda/sincronizar.js";
 import { GERAL } from "../fazenda/carga.js";
 import { calcularDre, mesesDoDre } from "../fazenda/dre.js";
 
@@ -219,12 +219,13 @@ async function atualizarRebanho(fazenda) {
 // Desenha tudo a partir das cópias do aparelho (não precisa de internet).
 async function desenharTudo(fazenda) {
   const lerCopia = (f, assunto) => ler(f, assunto).catch(() => undefined);
-  const [rebanho, despesas, plano, cadastros, gerencial] = await Promise.all([
+  const [rebanho, despesas, plano, cadastros, gerencial, novidades] = await Promise.all([
     lerCopia(fazenda, "rebanho"), lerCopia(fazenda, "despesas"), lerCopia(GERAL, "plano"), lerCopia(fazenda, "cadastros"),
-    lerCopia(fazenda, "gerencial"),
+    lerCopia(fazenda, "gerencial"), lerCopia(fazenda, "novidades"),
   ]);
   if (fazendaDoRebanho !== fazenda) return; // trocou de fazenda no meio
   await desenharFila();
+  desenharNovidades(novidades?.valor || []);
   desenharRebanho(rebanho);
   preencherVacas(rebanho);
   desenharDespesas(despesas, plano, cadastros);
@@ -424,6 +425,26 @@ function mostrarResultado(r) {
   ];
   if (linhas.length) $("syncMensagem").innerHTML = linhas.join("");
 }
+
+// O que os outros lançaram (script 50). Fica no aparelho até tocar em "Já vi".
+function desenharNovidades(lista) {
+  const caixa = $("syncNovidades");
+  if (!lista.length) {
+    caixa.innerHTML = "";
+    return;
+  }
+  caixa.innerHTML = `<div class="aviso ok">
+      <strong>📣 Enquanto você estava fora (${lista.length}):</strong>
+      ${lista.map((n) => `<br><span class="animal-cat">${quando(n.quando)} · ${escapar(n.quem)}:</span> ${escapar(n.texto)}`).join("")}
+      <br><button type="button" class="link" id="btnJaVi">Já vi</button>
+    </div>`;
+}
+
+$("syncNovidades").addEventListener("click", async (e) => {
+  if (e.target.id !== "btnJaVi" || !fazendaDoRebanho) return;
+  await jaViNovidades(fazendaDoRebanho);
+  desenharNovidades([]);
+});
 
 $("syncFila").addEventListener("click", async (e) => {
   const codigo = e.target.dataset?.descartar;

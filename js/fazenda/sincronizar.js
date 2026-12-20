@@ -8,7 +8,7 @@
 //      até a pessoa descartar;
 //   📴 sem internet ou acesso vencido → para tudo e tenta de novo depois (o item continua pendente).
 import { chamar, sessao } from "./api.js";
-import { enfileirar, lerFila, tirarDaFila } from "./local.js";
+import { enfileirar, lerFila, tirarDaFila, guardar, ler } from "./local.js";
 import { baixarTudo } from "./carga.js";
 
 let rodando = null; // uma sincronização de cada vez
@@ -36,7 +36,8 @@ export async function descartar(codigo) {
   await tirarDaFila(codigo);
 }
 
-// Sobe a fila e baixa a fazenda. Devolve { enviados, recusados, parou, errosDownload }.
+// Sobe a fila, busca as novidades dos outros e baixa a fazenda.
+// Devolve { enviados, recusados, parou, errosDownload, novidades }.
 export function sincronizar(fazenda) {
   if (!rodando) {
     rodando = executar(fazenda).finally(() => {
@@ -48,7 +49,7 @@ export function sincronizar(fazenda) {
 
 async function executar(fazenda) {
   const s = sessao();
-  const resultado = { enviados: [], recusados: [], parou: null, errosDownload: [] };
+  const resultado = { enviados: [], recusados: [], parou: null, errosDownload: [], novidades: [] };
   if (!s) {
     resultado.parou = "sessao";
     return resultado;
@@ -77,11 +78,43 @@ async function executar(fazenda) {
   }
   if (fazenda) {
     try {
-      resultado.errosDownload = await baixarTudo(fazenda);
+      resultado.novidades = await buscarNovidades(fazenda);
+    } catch (erro) {
+      if (erro.semInternet) {
+        resultado.parou = "internet";
+        return resultado;
+      }
+      resultado.errosDownload.push(erro);
+    }
+    try {
+      resultado.errosDownload.push(...(await baixarTudo(fazenda)));
     } catch (erro) {
       resultado.errosDownload = [erro];
     }
     if (resultado.errosDownload.some((e) => e?.semInternet)) resultado.parou = "internet";
   }
   return resultado;
+}
+
+// O que OS OUTROS lançaram desde a última sincronização (script 50: novidades_app).
+// "ultima_sync" = hora da novidade mais nova já vista (hora do BANCO: não depende do relógio do celular).
+// Na 1ª vez neste aparelho só marca o ponto de partida (não mostra o passado).
+// As novidades ficam guardadas em "novidades" até a pessoa tocar em "Já vi".
+async function buscarNovidades(fazenda) {
+  const marca = await ler(fazenda, "ultima_sync");
+  if (!marca) {
+    await guardar(fazenda, "ultima_sync", new Date().toISOString());
+    return [];
+  }
+  const lista = (await chamar("novidades_app", { p_fazenda_id: fazenda, p_desde: marca.valor })) || [];
+  if (lista.length) {
+    const guardadas = (await ler(fazenda, "novidades"))?.valor || [];
+    await guardar(fazenda, "novidades", [...guardadas, ...lista].slice(-200));
+    await guardar(fazenda, "ultima_sync", lista[lista.length - 1].quando);
+  }
+  return lista;
+}
+
+export async function jaViNovidades(fazenda) {
+  await guardar(fazenda, "novidades", []);
 }
