@@ -25,6 +25,13 @@ export async function baixarRebanho(fazenda) {
   return rebanho;
 }
 
+// Histórico do rebanho para a ficha do animal (script 55): dados, eventos e leite do último ano.
+export async function baixarHistorico(fazenda) {
+  const historico = await chamar("historico_rebanho_app", { p_fazenda_id: fazenda });
+  await guardar(fazenda, "historico", historico);
+  return historico;
+}
+
 // Despesas pendentes (com os itens e quem lançou) + contas financeiras ativas (para as parcelas).
 export async function baixarDespesas(fazenda) {
   const [despesas, contas, financeiro] = await Promise.all([
@@ -80,6 +87,7 @@ export async function baixarGerencial(fazenda) {
 export async function baixarTudo(fazenda) {
   const resultados = await Promise.allSettled([
     baixarRebanho(fazenda),
+    baixarHistorico(fazenda),
     baixarDespesas(fazenda),
     baixarCadastros(fazenda),
     baixarGerencial(fazenda),

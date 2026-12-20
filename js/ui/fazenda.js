@@ -223,13 +223,14 @@ async function atualizarRebanho(fazenda) {
 // Desenha tudo a partir das cópias do aparelho (não precisa de internet).
 async function desenharTudo(fazenda) {
   const lerCopia = (f, assunto) => ler(f, assunto).catch(() => undefined);
-  const [rebanho, despesas, plano, cadastros, gerencial, novidades] = await Promise.all([
+  const [rebanho, despesas, plano, cadastros, gerencial, novidades, historico] = await Promise.all([
     lerCopia(fazenda, "rebanho"), lerCopia(fazenda, "despesas"), lerCopia(GERAL, "plano"), lerCopia(fazenda, "cadastros"),
-    lerCopia(fazenda, "gerencial"), lerCopia(fazenda, "novidades"),
+    lerCopia(fazenda, "gerencial"), lerCopia(fazenda, "novidades"), lerCopia(fazenda, "historico"),
   ]);
   if (fazendaDoRebanho !== fazenda) return; // trocou de fazenda no meio
   await desenharFila();
   desenharNovidades(novidades?.valor || []);
+  copiaHistorico = historico || null;
   desenharRebanho(rebanho);
   preencherVacas(rebanho);
   preencherEvento(rebanho, cadastros);
@@ -687,9 +688,28 @@ function desenharRebanho(copia) {
   $("rebanhoResumo").innerHTML =
     `<div class="rebanho-numeros">${caixas.map(([n, t]) => `<div><b>${escapar(n)}</b><span>${escapar(t)}</span></div>`).join("")}</div>`;
 
-  const ordenados = [...animais].sort(
-    (a, b) => ORDEM.indexOf(a.categoria) - ORDEM.indexOf(b.categoria) || rotulo(a).localeCompare(rotulo(b), "pt-BR"),
-  );
+  copiaRebanho = copia;
+  desenharListaRebanho();
+}
+
+// ---------- Lista do rebanho com busca e FICHA do animal (script 55: histórico no aparelho) ----------
+let copiaRebanho = null;
+let copiaHistorico = null;
+let fichaAberta = null; // animal_id com a ficha aberta
+const semAcento = (s) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const RACA = { holandes: "holandês", jersey: "jersey", gir: "gir", girolando: "girolando", jersolando: "jersolando", mestica: "mestiça" };
+const ORIGEM_ANIMAL = { nascido: "nascido na fazenda", comprado: "comprado", doado: "recebido em doação" };
+
+function desenharListaRebanho() {
+  if (!copiaRebanho) return;
+  const busca = semAcento($("rebanhoBusca").value.trim());
+  const ordenados = [...copiaRebanho.valor.animais]
+    .filter((a) => !busca || semAcento(rotulo(a)).includes(busca))
+    .sort((a, b) => ORDEM.indexOf(a.categoria) - ORDEM.indexOf(b.categoria) || rotulo(a).localeCompare(rotulo(b), "pt-BR"));
+  if (!ordenados.length) {
+    $("rebanhoLista").innerHTML = `<p class="animal-cat">Nenhum animal com "${escapar($("rebanhoBusca").value)}".</p>`;
+    return;
+  }
   $("rebanhoLista").innerHTML = ordenados
     .map((a) => {
       const extra = [
@@ -698,13 +718,66 @@ function desenharRebanho(copia) {
       ].filter(Boolean).join(" · ");
       const alertas = (a.alertas || []).map((x) => `<p class="animal-alerta">⚠️ ${escapar(x)}</p>`).join("") +
         textoCarencia(a.animal_id).map((x) => `<p class="animal-alerta">${escapar(x)}</p>`).join("");
-      return `<div class="animal">
+      const aberta = fichaAberta === a.animal_id;
+      return `<div class="animal" data-animal="${a.animal_id}">
         <div class="animal-linha"><strong>${escapar(rotulo(a))}</strong><span class="animal-cat">${escapar(CATEGORIAS[a.categoria] || a.categoria)}</span></div>
         <span class="animal-cat">${escapar(extra)}</span>${alertas}
+        <button type="button" class="link" data-ficha="${a.animal_id}">${aberta ? "Fechar ficha" : "📋 Ficha"}</button>
+        ${aberta ? fichaAnimal(a) : ""}
       </div>`;
     })
     .join("");
 }
+
+function fichaAnimal(a) {
+  const h = copiaHistorico?.valor;
+  if (!h) return `<div class="ficha"><p class="animal-cat">${navigator.onLine ? "Baixando o histórico..." : "📴 O histórico ainda não foi baixado neste aparelho."}</p></div>`;
+  const d = h.animais.find((x) => x.id === a.animal_id) || {};
+  const raca = d.raca ? `${RACA[d.raca] || d.raca}${d.fracao_holandes && d.fracao_holandes !== "desconhecido" ? ` ${d.fracao_holandes}` : ""}${d.raca_calculada ? " (calculada pelos pais)" : ""}` : "não informada";
+  const dados = [
+    `${a.sexo === "femea" ? "Fêmea" : "Macho"} · nasceu em ${dataBr(a.data_nascimento)}${a.nascimento_aproximado ? " (aprox.)" : ""} · ${a.meses} ${a.meses === 1 ? "mês" : "meses"}`,
+    `Raça: ${raca}`,
+    `Mãe: ${d.mae || "-"} · Pai: ${d.pai || "-"}`,
+    `Origem: ${ORIGEM_ANIMAL[d.origem] || d.origem || "-"}${d.data_entrada ? ` · entrou em ${dataBr(d.data_entrada)}` : ""}`,
+    d.elite ? `⭐ Elite${d.valor_elite ? `: R$ ${brl(d.valor_elite)}` : ""}` : "",
+    d.observacoes ? `📝 ${d.observacoes}` : "",
+  ].filter(Boolean).map((x) => `<p class="animal-cat">${escapar(x)}</p>`).join("");
+
+  // leite: média dos últimos 30 dias (da data de HOJE no aparelho) e as últimas 10 pesagens
+  const leite = h.leite.filter((x) => x.a === a.animal_id);
+  let blocoLeite = "";
+  if (leite.length) {
+    const limite = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+    const ult30 = leite.filter((x) => x.d >= limite);
+    const media = ult30.length ? ult30.reduce((s, x) => s + Number(x.t), 0) / ult30.length : null;
+    const n = (v) => (v == null ? "" : numBr(v));
+    blocoLeite = `<strong>🥛 Leite</strong>
+      <p class="animal-cat">${media == null ? "Sem pesagem nos últimos 30 dias" : `Média 30 dias: ${numBr(media)} L (${ult30.length} dia(s))`}</p>
+      <table class="ficha-leite"><tr><th>Data</th><th>1ª</th><th>2ª</th><th>3ª</th><th>Total</th></tr>
+      ${leite.slice(0, 10).map((x) => `<tr><td>${dataBr(x.d)}</td><td>${n(x.o1)}</td><td>${n(x.o2)}</td><td>${n(x.o3)}</td><td><b>${n(x.t)}</b></td></tr>`).join("")}
+      </table>`;
+  }
+  const eventos = h.eventos.filter((x) => x.a === a.animal_id);
+  const historico = eventos.length
+    ? eventos.map((x) => `<li><span class="ficha-data">${dataBr(x.d)}</span> ${escapar(x.x)}</li>`).join("")
+    : `<li class="animal-cat">Nenhum evento registrado.</li>`;
+  return `<div class="ficha">
+      ${dados}
+      ${blocoLeite}
+      <strong>📜 Histórico</strong>
+      <ul class="ficha-eventos">${historico}</ul>
+      <p class="animal-cat">Cópia de ${quando(copiaHistorico.em)}.</p>
+    </div>`;
+}
+
+$("rebanhoBusca").addEventListener("input", desenharListaRebanho);
+$("rebanhoLista").addEventListener("click", (e) => {
+  const id = e.target.dataset?.ficha;
+  if (!id) return;
+  fichaAberta = fichaAberta === Number(id) ? null : Number(id);
+  desenharListaRebanho();
+  document.querySelector(`[data-animal="${id}"]`)?.scrollIntoView({ block: "nearest" });
+});
 
 $("btnFazendaAtualizar").addEventListener("click", () => {
   if (fazendaDoRebanho) atualizarRebanho(fazendaDoRebanho);

@@ -750,6 +750,13 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 .animal-linha { display: flex; justify-content: space-between; gap: 8px; }
 .animal-cat { font-size: 0.82rem; color: var(--texto-suave); }
 .animal-alerta { margin: 4px 0 0; font-size: 0.8rem; color: var(--alerta); }
+.ficha { display: grid; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--borda); }
+.ficha p { margin: 0; }
+.ficha-leite { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.ficha-leite th, .ficha-leite td { padding: 3px 4px; text-align: right; border-bottom: 1px solid var(--borda); }
+.ficha-leite th:first-child, .ficha-leite td:first-child { text-align: left; }
+.ficha-eventos { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 4px; font-size: 0.85rem; }
+.ficha-data { display: inline-block; min-width: 5.5em; color: var(--texto-suave); }
 @media (prefers-color-scheme: dark) { .animal-alerta { color: #f0c36a; } }
 .tabela-dre { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; }
 .tabela-dre td { padding: 4px 2px; border-bottom: 1px solid var(--borda); }
