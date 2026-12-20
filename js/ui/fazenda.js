@@ -2,6 +2,8 @@
 // A lista de fazendas e a escolhida ficam guardadas no aparelho (abre sem internet).
 import { $, escapar } from "./comum.js";
 import { entrar, sair, sessao, consultar, trocarSenha, pedirLinkSenha, voltaDoLink, ErroFazenda } from "../fazenda/api.js";
+import { ler, apagarTudo } from "../fazenda/local.js";
+import { baixarRebanho } from "../fazenda/carga.js";
 
 const CHAVE_PERFIL = "minha-fazenda:perfil"; // { nome, fazendas: [{id, nome}], em }
 const CHAVE_ESCOLHIDA = "minha-fazenda:fazenda"; // id da fazenda escolhida
@@ -10,6 +12,16 @@ const formEntrar = $("formFazendaEntrar");
 const formEsqueci = $("formFazendaEsqueci");
 const formSenha = $("formFazendaSenha");
 const MIN_SENHA = 6;
+
+// Os mesmos nomes do Python (cadastrar_animal.CATEGORIAS), na mesma ordem
+const CATEGORIAS = {
+  bezerra_aleitamento: "bezerra aleitamento", bezerra_desmamada: "bezerra desmamada",
+  novilha_recria: "novilha recria", novilha_apta: "novilha apta", novilha_prenhe: "novilha prenhe",
+  vaca_lactacao: "vaca em lactação", vaca_seca: "vaca seca",
+  bezerro_aleitamento: "bezerro aleitamento", bezerro_desmamado: "bezerro desmamado",
+  macho_adulto: "macho adulto",
+};
+const ORDEM = Object.keys(CATEGORIAS);
 
 function lerGuardado(chave) {
   try {
@@ -64,6 +76,7 @@ function mostrarFazendas(perfil) {
     .join("");
   const atual = lista.find((f) => f.id === escolhida);
   $("fazendaEscolhida").textContent = atual ? `🏠 ${atual.nome}` : "Escolha a fazenda acima.";
+  carregarRebanho(atual?.id);
   $("fazendaAtualizado").textContent = perfil.em
     ? `Lista atualizada em ${new Date(perfil.em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}`
     : "";
@@ -133,6 +146,7 @@ $("fazendaLista").addEventListener("change", (e) => {
 
 $("btnFazendaSair").addEventListener("click", async () => {
   await sair();
+  await apagarTudo().catch(() => {}); // as cópias da fazenda não ficam no aparelho
   try {
     localStorage.removeItem(CHAVE_PERFIL);
     localStorage.removeItem(CHAVE_ESCOLHIDA);
@@ -140,6 +154,99 @@ $("btnFazendaSair").addEventListener("click", async () => {
     // nada a fazer
   }
   mostrar();
+});
+
+// ---------- Rebanho (cópia no aparelho) ----------
+
+const quando = (iso) => new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+const dataBr = (iso) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "");
+const numBr = (v, casas = 1) => (v == null ? "-" : Number(v).toLocaleString("pt-BR", { maximumFractionDigits: casas }));
+const rotulo = (a) => [a.brinco, a.nome].filter(Boolean).join(" - ") || `nº ${a.animal_id}`;
+
+let fazendaDoRebanho = null; // para não desenhar a fazenda errada se a pessoa trocar no meio
+let baixando = null; // fazenda que está sendo baixada agora (não baixa a mesma duas vezes ao mesmo tempo)
+
+async function carregarRebanho(fazenda) {
+  const caixa = $("fazendaRebanho");
+  caixa.hidden = !fazenda;
+  if (!fazenda) return;
+  if (fazendaDoRebanho !== fazenda) {
+    $("rebanhoResumo").innerHTML = "";
+    $("rebanhoLista").innerHTML = "";
+  }
+  fazendaDoRebanho = fazenda;
+  // 1) a cópia do aparelho, na hora (funciona sem internet)
+  const copia = await ler(fazenda, "rebanho").catch(() => undefined);
+  if (fazendaDoRebanho !== fazenda) return;
+  desenharRebanho(copia);
+  // 2) com internet, baixa de novo e redesenha
+  if (navigator.onLine) await atualizarRebanho(fazenda);
+}
+
+async function atualizarRebanho(fazenda) {
+  if (baixando === fazenda) return;
+  baixando = fazenda;
+  const situacao = $("rebanhoSituacao");
+  const botao = $("btnFazendaAtualizar");
+  botao.disabled = true;
+  botao.textContent = "Atualizando...";
+  try {
+    await baixarRebanho(fazenda);
+    if (fazendaDoRebanho === fazenda) desenharRebanho(await ler(fazenda, "rebanho"));
+  } catch (erro) {
+    if (fazendaDoRebanho === fazenda) {
+      situacao.textContent = (erro.semInternet ? "📴 Sem internet. " : `❌ ${erro.message} `) + situacao.textContent;
+    }
+  } finally {
+    baixando = null;
+    botao.disabled = false;
+    botao.textContent = "Atualizar agora";
+  }
+}
+
+function desenharRebanho(copia) {
+  const situacao = $("rebanhoSituacao");
+  if (!copia) {
+    situacao.textContent = navigator.onLine ? "Baixando o rebanho..." : "📴 Sem internet e o rebanho ainda não foi baixado neste aparelho.";
+    return;
+  }
+  const { animais, painel } = copia.valor;
+  situacao.textContent = `Cópia do aparelho de ${quando(copia.em)}.`;
+
+  const r = painel.rebanho, v = painel.vacas, l = painel.leite, rep = painel.reproducao;
+  const caixas = [
+    [r.ativos, "animais ativos"],
+    [r.animais_com_alerta, "com alerta ⚠️"],
+    [`${numBr(v.pct_lactacao)}%`, "em lactação (meta ≥ 83%)"],
+    [v.del_medio ?? "-", "DEL médio"],
+    [l.media_vaca_30d == null ? "-" : `${numBr(l.media_vaca_30d)} L`, "leite por vaca (média 30 dias)"],
+    [rep.vacas_prenhes + rep.novilhas_prenhes, "prenhes 🤰"],
+    [rep.secar_60d, "secar em 60 dias"],
+    [rep.partos_30d, "partos em 30 dias"],
+  ];
+  $("rebanhoResumo").innerHTML =
+    `<div class="rebanho-numeros">${caixas.map(([n, t]) => `<div><b>${escapar(n)}</b><span>${escapar(t)}</span></div>`).join("")}</div>`;
+
+  const ordenados = [...animais].sort(
+    (a, b) => ORDEM.indexOf(a.categoria) - ORDEM.indexOf(b.categoria) || rotulo(a).localeCompare(rotulo(b), "pt-BR"),
+  );
+  $("rebanhoLista").innerHTML = ordenados
+    .map((a) => {
+      const extra = [
+        `${a.meses} ${a.meses === 1 ? "mês" : "meses"}${a.nascimento_aproximado ? " (aprox.)" : ""}`,
+        a.prenhe ? `🤰 parto ${dataBr(a.previsao_parto)}` : "",
+      ].filter(Boolean).join(" · ");
+      const alertas = (a.alertas || []).map((x) => `<p class="animal-alerta">⚠️ ${escapar(x)}</p>`).join("");
+      return `<div class="animal">
+        <div class="animal-linha"><strong>${escapar(rotulo(a))}</strong><span class="animal-cat">${escapar(CATEGORIAS[a.categoria] || a.categoria)}</span></div>
+        <span class="animal-cat">${escapar(extra)}</span>${alertas}
+      </div>`;
+    })
+    .join("");
+}
+
+$("btnFazendaAtualizar").addEventListener("click", () => {
+  if (fazendaDoRebanho) atualizarRebanho(fazendaDoRebanho);
 });
 
 // ---------- Senha ----------

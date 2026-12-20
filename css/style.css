@@ -738,3 +738,16 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 .fazenda-escolhida { margin: 12px 0 4px; font-weight: 600; }
 .senha-nova { margin: 12px 0; }
 #fazendaPainel .link { display: block; margin: 12px auto; }
+.rebanho-topo { display: flex; align-items: center; justify-content: space-between; }
+.rebanho-topo .link { margin: 0; }
+#fazendaPainel > .cartao + .cartao { margin-top: 12px; }
+.rebanho-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 8px 0; }
+.rebanho-numeros div { padding: 8px 10px; border: 1px solid var(--borda); border-radius: 10px; }
+.rebanho-numeros b { display: block; font-size: 1.15rem; }
+.rebanho-numeros span { font-size: 0.8rem; color: var(--texto-suave); }
+.rebanho-lista { display: grid; gap: 6px; margin-top: 8px; }
+.animal { padding: 8px 10px; border: 1px solid var(--borda); border-radius: 10px; }
+.animal-linha { display: flex; justify-content: space-between; gap: 8px; }
+.animal-cat { font-size: 0.82rem; color: var(--texto-suave); }
+.animal-alerta { margin: 4px 0 0; font-size: 0.8rem; color: var(--alerta); }
+@media (prefers-color-scheme: dark) { .animal-alerta { color: #f0c36a; } }
