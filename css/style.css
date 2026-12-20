@@ -752,6 +752,10 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 .animal-alerta { margin: 4px 0 0; font-size: 0.8rem; color: var(--alerta); }
 .ficha { display: grid; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--borda); }
 .ficha p { margin: 0; }
+.manejo { border: 1px solid var(--borda); border-radius: 10px; padding: 6px 10px; margin-top: 8px; }
+.manejo summary { cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+.manejo-n { font-weight: bold; min-width: 1.8em; text-align: center; border-radius: 999px; background: var(--superficie); }
+.manejo-item { display: grid; width: 100%; text-align: left; gap: 2px; padding: 6px 0; background: none; border: 0; border-top: 1px solid var(--borda); color: inherit; font: inherit; cursor: pointer; }
 .ficha-leite { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
 .ficha-leite th, .ficha-leite td { padding: 3px 4px; text-align: right; border-bottom: 1px solid var(--borda); }
 .ficha-leite th:first-child, .ficha-leite td:first-child { text-align: left; }

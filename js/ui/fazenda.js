@@ -167,7 +167,7 @@ $("btnFazendaSair").addEventListener("click", async () => {
 const quando = (iso) => new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 const dataBr = (iso) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "");
 const numBr = (v, casas = 1) => (v == null ? "-" : Number(v).toLocaleString("pt-BR", { maximumFractionDigits: casas }));
-const rotulo = (a) => [a.brinco, a.nome].filter(Boolean).join(" - ") || `nº ${a.animal_id}`;
+const rotulo = (a) => [...new Set([a.brinco, a.nome].filter(Boolean))].join(" - ") || `nº ${a.animal_id}`;
 
 let fazendaDoRebanho = null; // para não desenhar a fazenda errada se a pessoa trocar no meio
 let baixando = null; // fazenda que está sendo baixada agora (não baixa a mesma duas vezes ao mesmo tempo)
@@ -179,6 +179,7 @@ async function carregarRebanho(fazenda) {
   $("formSanidade").hidden = !fazenda;
   $("formDespesa").hidden = !fazenda;
   $("fazendaRebanho").hidden = !fazenda;
+  $("fazendaManejo").hidden = !fazenda;
   $("fazendaDespesas").hidden = !fazenda;
   $("fazendaGerencial").hidden = !fazenda;
   if (!fazenda) return;
@@ -223,15 +224,16 @@ async function atualizarRebanho(fazenda) {
 // Desenha tudo a partir das cópias do aparelho (não precisa de internet).
 async function desenharTudo(fazenda) {
   const lerCopia = (f, assunto) => ler(f, assunto).catch(() => undefined);
-  const [rebanho, despesas, plano, cadastros, gerencial, novidades, historico] = await Promise.all([
+  const [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo] = await Promise.all([
     lerCopia(fazenda, "rebanho"), lerCopia(fazenda, "despesas"), lerCopia(GERAL, "plano"), lerCopia(fazenda, "cadastros"),
-    lerCopia(fazenda, "gerencial"), lerCopia(fazenda, "novidades"), lerCopia(fazenda, "historico"),
+    lerCopia(fazenda, "gerencial"), lerCopia(fazenda, "novidades"), lerCopia(fazenda, "historico"), lerCopia(fazenda, "manejo"),
   ]);
   if (fazendaDoRebanho !== fazenda) return; // trocou de fazenda no meio
   await desenharFila();
   desenharNovidades(novidades?.valor || []);
   copiaHistorico = historico || null;
   desenharRebanho(rebanho);
+  desenharManejo(manejo);
   preencherVacas(rebanho);
   preencherEvento(rebanho, cadastros);
   preencherSanidade(rebanho, cadastros);
@@ -771,6 +773,47 @@ function fichaAnimal(a) {
 }
 
 $("rebanhoBusca").addEventListener("input", desenharListaRebanho);
+
+// ---------- Listas de manejo (script 56): "foto" da última sincronização ----------
+const LISTAS_MANEJO = [
+  ["secar", "🛑 Secar (parto em até 60 dias)"],
+  ["partos", "🍼 Partos previstos"],
+  ["dg_pendente", "🔎 Diagnóstico pendente"],
+  ["vazias", "⏰ Vazias com DEL alto"],
+  ["repetidoras", "🔁 Repetidoras"],
+  ["desmama", "🥣 Sem desmama no prazo"],
+  ["liberar", "✅ Novilhas para liberar"],
+  ["abaixo_meta", "⚖️ Novilhas abaixo da meta de peso"],
+];
+function desenharManejo(copia) {
+  const situacao = $("manejoSituacao");
+  if (!copia) {
+    situacao.textContent = navigator.onLine ? "Baixando..." : "📴 Ainda não baixadas neste aparelho.";
+    $("manejoListas").innerHTML = "";
+    return;
+  }
+  const listas = copia.valor.listas || {};
+  const nomeAtual = new Map((copiaRebanho?.valor.animais || []).map((a) => [a.animal_id, rotulo(a)]));
+  const cheias = LISTAS_MANEJO.filter(([chave]) => listas[chave]?.length);
+  situacao.textContent = `${cheias.length ? "" : "Nada pendente 🎉 · "}calculado em ${dataBr(copia.valor.data)} · cópia de ${quando(copia.em)}` +
+    (copia.valor.data < hojeIso() ? " (sincronize para atualizar os dias)" : "");
+  $("manejoListas").innerHTML = cheias
+    .map(([chave, titulo]) => `<details class="manejo" open>
+        <summary><strong>${titulo}</strong> <span class="manejo-n">${listas[chave].length}</span></summary>
+        ${listas[chave].map((i) => `<button type="button" class="manejo-item" data-ver-animal="${i.id}">
+            <b>${escapar(nomeAtual.get(i.id) || i.rotulo)}</b><span class="animal-cat">${escapar(i.info)}</span></button>`).join("")}
+      </details>`)
+    .join("");
+}
+// tocar num animal da lista abre a ficha dele no 🐄 Rebanho
+$("manejoListas").addEventListener("click", (e) => {
+  const id = Number(e.target.closest("[data-ver-animal]")?.dataset.verAnimal);
+  if (!id) return;
+  $("rebanhoBusca").value = "";
+  fichaAberta = id;
+  desenharListaRebanho();
+  document.querySelector(`[data-animal="${id}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+});
 $("rebanhoLista").addEventListener("click", (e) => {
   const id = e.target.dataset?.ficha;
   if (!id) return;

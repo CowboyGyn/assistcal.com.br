@@ -32,6 +32,13 @@ export async function baixarHistorico(fazenda) {
   return historico;
 }
 
+// Listas de manejo (script 56): quem secar, partos, DG pendente, vazias, repetidoras, desmama, liberar, abaixo da meta.
+export async function baixarManejo(fazenda) {
+  const manejo = await chamar("manejo_rebanho_app", { p_fazenda_id: fazenda });
+  await guardar(fazenda, "manejo", manejo);
+  return manejo;
+}
+
 // Despesas pendentes (com os itens e quem lançou) + contas financeiras ativas (para as parcelas).
 export async function baixarDespesas(fazenda) {
   const [despesas, contas, financeiro] = await Promise.all([
@@ -88,6 +95,7 @@ export async function baixarTudo(fazenda) {
   const resultados = await Promise.allSettled([
     baixarRebanho(fazenda),
     baixarHistorico(fazenda),
+    baixarManejo(fazenda),
     baixarDespesas(fazenda),
     baixarCadastros(fazenda),
     baixarGerencial(fazenda),
