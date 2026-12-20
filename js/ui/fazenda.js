@@ -3,7 +3,7 @@
 import { $, escapar } from "./comum.js";
 import { entrar, sair, sessao, consultar, trocarSenha, pedirLinkSenha, voltaDoLink, ErroFazenda } from "../fazenda/api.js";
 import { ler, apagarTudo } from "../fazenda/local.js";
-import { baixarRebanho } from "../fazenda/carga.js";
+import { baixarTudo, GERAL } from "../fazenda/carga.js";
 
 const CHAVE_PERFIL = "minha-fazenda:perfil"; // { nome, fazendas: [{id, nome}], em }
 const CHAVE_ESCOLHIDA = "minha-fazenda:fazenda"; // id da fazenda escolhida
@@ -167,8 +167,8 @@ let fazendaDoRebanho = null; // para não desenhar a fazenda errada se a pessoa 
 let baixando = null; // fazenda que está sendo baixada agora (não baixa a mesma duas vezes ao mesmo tempo)
 
 async function carregarRebanho(fazenda) {
-  const caixa = $("fazendaRebanho");
-  caixa.hidden = !fazenda;
+  $("fazendaRebanho").hidden = !fazenda;
+  $("fazendaDespesas").hidden = !fazenda;
   if (!fazenda) return;
   if (fazendaDoRebanho !== fazenda) {
     $("rebanhoResumo").innerHTML = "";
@@ -176,9 +176,7 @@ async function carregarRebanho(fazenda) {
   }
   fazendaDoRebanho = fazenda;
   // 1) a cópia do aparelho, na hora (funciona sem internet)
-  const copia = await ler(fazenda, "rebanho").catch(() => undefined);
-  if (fazendaDoRebanho !== fazenda) return;
-  desenharRebanho(copia);
+  await desenharTudo(fazenda);
   // 2) com internet, baixa de novo e redesenha
   if (navigator.onLine) await atualizarRebanho(fazenda);
 }
@@ -191,8 +189,9 @@ async function atualizarRebanho(fazenda) {
   botao.disabled = true;
   botao.textContent = "Atualizando...";
   try {
-    await baixarRebanho(fazenda);
-    if (fazendaDoRebanho === fazenda) desenharRebanho(await ler(fazenda, "rebanho"));
+    const erros = await baixarTudo(fazenda); // rebanho, despesas e cadastros
+    if (fazendaDoRebanho === fazenda) await desenharTudo(fazenda);
+    if (erros.length) throw erros[0];
   } catch (erro) {
     if (fazendaDoRebanho === fazenda) {
       situacao.textContent = (erro.semInternet ? "📴 Sem internet. " : `❌ ${erro.message} `) + situacao.textContent;
@@ -202,6 +201,50 @@ async function atualizarRebanho(fazenda) {
     botao.disabled = false;
     botao.textContent = "Atualizar agora";
   }
+}
+
+// Desenha tudo a partir das cópias do aparelho (não precisa de internet).
+async function desenharTudo(fazenda) {
+  const lerCopia = (f, assunto) => ler(f, assunto).catch(() => undefined);
+  const [rebanho, despesas, plano, cadastros] = await Promise.all([
+    lerCopia(fazenda, "rebanho"), lerCopia(fazenda, "despesas"), lerCopia(GERAL, "plano"), lerCopia(fazenda, "cadastros"),
+  ]);
+  if (fazendaDoRebanho !== fazenda) return; // trocou de fazenda no meio
+  desenharRebanho(rebanho);
+  desenharDespesas(despesas, plano, cadastros);
+}
+
+const brl = (v) => Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const ORIGEM = { whatsapp: "WhatsApp", audio: "áudio", texto: "texto", foto: "foto", manual: "manual", extrato: "extrato" };
+
+function desenharDespesas(copia, plano, cadastros) {
+  const situacao = $("despesasSituacao");
+  if (!copia) {
+    situacao.textContent = navigator.onLine ? "Baixando..." : "📴 Ainda não baixadas neste aparelho.";
+    $("despesasLista").innerHTML = "";
+  } else {
+    const { despesas } = copia.valor;
+    const total = despesas.reduce((s, d) => s + Number(d.valor_total), 0);
+    situacao.textContent = despesas.length
+      ? `${despesas.length} pendente(s), total R$ ${brl(total)} · cópia de ${quando(copia.em)}`
+      : `Nenhuma despesa pendente 🎉 · cópia de ${quando(copia.em)}`;
+    $("despesasLista").innerHTML = despesas
+      .map((d) => {
+        // despesa sem nota (áudio/texto) não tem fornecedor: mostra o item
+        const nome = d.fornecedor_nome || d.despesa_itens.map((i) => i.descricao).join(", ") || "(sem descrição)";
+        const quem = [d.lancado?.nome, ORIGEM[d.origem] || d.origem, dataBr(d.data_emissao)].filter(Boolean).join(" · ");
+        const alertas = (d.alertas || []).map((x) => `<p class="animal-alerta">⚠️ ${escapar(x)}</p>`).join("");
+        return `<div class="animal">
+          <div class="animal-linha"><strong>nº ${d.id} ${escapar(nome)}</strong><span>R$ ${brl(d.valor_total)}</span></div>
+          <span class="animal-cat">${escapar(quem)} · ${d.despesa_itens.length} item(ns)</span>${alertas}
+        </div>`;
+      })
+      .join("");
+  }
+  const p = plano?.valor, c = cadastros?.valor;
+  $("cadastrosResumo").textContent = p && c
+    ? `No aparelho: ${p.plano.length} contas, ${p.centros.length} centros, ${c.touros.length} touro(s), ${c.motivos.length} motivos de saída, ${copia?.valor.contas.length ?? 0} conta(s) financeira(s).`
+    : "";
 }
 
 function desenharRebanho(copia) {

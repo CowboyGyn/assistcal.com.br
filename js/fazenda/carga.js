@@ -1,8 +1,13 @@
 // Minha Fazenda: baixa os dados do Supabase e guarda a cópia no aparelho (local.js).
 // Cada "assunto" é baixado inteiro (etapa B). Na etapa D a sincronização passa a baixar
 // só o que mudou e a subir a fila do que foi lançado sem internet.
+// As regras do banco (RLS) decidem o que cada pessoa recebe: quem não é do financeiro,
+// por exemplo, recebe a lista de contas financeiras vazia.
 import { consultar, chamar } from "./api.js";
 import { guardar } from "./local.js";
+
+// Plano de contas e centros valem para todas as fazendas: ficam guardados na "fazenda 0".
+export const GERAL = 0;
 
 // Rebanho: animais ativos com categoria/alertas (view categoria_animal) + o painel (script 44).
 export async function baixarRebanho(fazenda) {
@@ -16,4 +21,41 @@ export async function baixarRebanho(fazenda) {
   const rebanho = { animais, painel };
   await guardar(fazenda, "rebanho", rebanho);
   return rebanho;
+}
+
+// Despesas pendentes (com os itens e quem lançou) + contas financeiras ativas (para as parcelas).
+export async function baixarDespesas(fazenda) {
+  const [despesas, contas] = await Promise.all([
+    consultar("despesas", {
+      select:
+        "id,fornecedor_nome,numero_nota,data_emissao,valor_total,origem,alertas,observacoes_ia,lancado_em," +
+        "lancado:perfis!lancado_por(nome)," +
+        "despesa_itens(id,descricao,quantidade,unidade,valor,conta_id,centro_custo_id,sugerido_pela_ia)",
+      fazenda_id: `eq.${fazenda}`,
+      status: "eq.pendente",
+      order: "id",
+    }),
+    consultar("contas_financeiras", { select: "id,nome,tipo", fazenda_id: `eq.${fazenda}`, ativa: "eq.true", order: "id" }),
+  ]);
+  const dados = { despesas, contas };
+  await guardar(fazenda, "despesas", dados);
+  return dados;
+}
+
+// Cadastros: plano de contas e centros (gerais) + touros e motivos de saída (para lançar no rebanho).
+export async function baixarCadastros(fazenda) {
+  const [plano, centros, touros, motivos] = await Promise.all([
+    consultar("plano_contas", { select: "id,codigo,nome,tipo,natureza", analitica: "eq.true", ativa: "eq.true", order: "codigo" }),
+    consultar("centros_custo", { select: "id,nome", ativo: "eq.true", order: "nome" }),
+    consultar("touros", { select: "id,nome,codigo,raca,fracao_holandes", fazenda_id: `eq.${fazenda}`, ativo: "eq.true", order: "nome" }),
+    consultar("motivos_saida", { select: "codigo,grupo,situacao,nome", ativo: "eq.true", order: "situacao,nome" }),
+  ]);
+  await Promise.all([guardar(GERAL, "plano", { plano, centros }), guardar(fazenda, "cadastros", { touros, motivos })]);
+  return { plano, centros, touros, motivos };
+}
+
+// Tudo de uma vez. Um assunto que falha não impede os outros; devolve os erros (vazio = tudo certo).
+export async function baixarTudo(fazenda) {
+  const resultados = await Promise.allSettled([baixarRebanho(fazenda), baixarDespesas(fazenda), baixarCadastros(fazenda)]);
+  return resultados.filter((r) => r.status === "rejected").map((r) => r.reason);
 }
