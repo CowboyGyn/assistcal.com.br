@@ -1434,6 +1434,95 @@
           </form>
           <p id="okPastos" class="aviso ok" hidden></p>
         </div>
+        <div id="fazendaSolo" class="cartao" hidden>
+          <strong>🧪 Adubação e solo</strong>
+          <p class="login-texto">Adubo, calcário e análise de solo de cada piquete. A dose é sempre em kg do produto por hectare.</p>
+          <div id="soloResumo" class="rebanho-lista"></div>
+          <div class="san-botoes">
+            <button type="button" id="btnNovaAdubacao" class="secundario">➕ Lançar adubação</button>
+            <button type="button" id="btnNovaAnalise" class="secundario">🧪 Lançar análise de solo</button>
+          </div>
+          <details id="soloHistorico" class="pastos-mais">
+            <summary>📜 Aplicações e análises</summary>
+            <div id="soloHistoricoLista"></div>
+          </details>
+          <details id="soloProdutos" class="pastos-mais">
+            <summary>📦 Produtos</summary>
+            <div id="soloProdutosLista"></div>
+          </details>
+
+          <form id="formAdubacao" class="pastos-form" novalidate hidden>
+            <strong>➕ Lançar adubação</strong>
+            <label class="campo"><span>Produto</span><select name="insumo"></select></label>
+            <div id="adubacaoProdutoNovo" class="pastos-gps" hidden>
+              <input name="insumo_id" type="hidden">
+              <label class="campo"><span>Nome do produto</span><input name="nome" type="text" maxlength="60" autocomplete="off" placeholder="ex.: Ureia, 20-05-20, Calcário dolomítico"></label>
+              <label class="campo"><span>Tipo</span><select name="tipo">
+                <option value="adubo">Adubo (químico)</option>
+                <option value="calcario">Calcário</option>
+                <option value="gesso">Gesso</option>
+                <option value="organico">Orgânico (esterco, cama)</option>
+                <option value="outro">Outro</option>
+              </select></label>
+              <div class="revisar-linha" id="adubacaoGarantia">
+                <label class="campo"><span>N (%)</span><input name="n_pct" type="text" inputmode="decimal" autocomplete="off"></label>
+                <label class="campo"><span>P₂O₅ (%)</span><input name="p2o5_pct" type="text" inputmode="decimal" autocomplete="off"></label>
+                <label class="campo"><span>K₂O (%)</span><input name="k2o_pct" type="text" inputmode="decimal" autocomplete="off"></label>
+              </div>
+              <p class="animal-cat">A garantia vem no saco. Ex.: 20-05-20 = N 20, P₂O₅ 5, K₂O 20. Ureia = N 45.</p>
+              <label class="campo" id="adubacaoPrnt"><span>PRNT (%) (opcional)</span><input name="prnt_pct" type="text" inputmode="decimal" autocomplete="off"></label>
+            </div>
+            <div class="campo"><span>Piquetes</span>
+              <div class="san-botoes"><button type="button" class="link" data-solo-marcar="todos">Marcar todos</button><button type="button" class="link" data-solo-marcar="nenhum">Desmarcar</button></div>
+              <div id="adubacaoPiquetes" class="solo-piquetes"></div>
+            </div>
+            <label class="campo"><span>Data da aplicação</span><input name="data" type="date"></label>
+            <label class="campo"><span>Dose (kg do produto por hectare)</span><input name="kg_ha" type="text" inputmode="decimal" autocomplete="off" placeholder="ex.: 200"></label>
+            <label class="campo"><span>Observações (opcional)</span><input name="observacoes" type="text" maxlength="300"></label>
+            <div id="adubacaoPrevia"></div>
+            <p id="erroAdubacao" class="erro" role="alert" hidden></p>
+            <div class="san-botoes">
+              <button type="submit" class="primario">Salvar adubação</button>
+              <button type="button" id="btnCancelarAdubacao" class="link">Cancelar</button>
+            </div>
+          </form>
+
+          <form id="formAnalise" class="pastos-form" novalidate hidden>
+            <strong>🧪 Lançar análise de solo</strong>
+            <p class="animal-cat">Uma amostra pode valer para vários piquetes (os do mesmo talhão).</p>
+            <div class="campo"><span>Piquetes da amostra</span>
+              <div class="san-botoes"><button type="button" class="link" data-solo-marcar="todos">Marcar todos</button><button type="button" class="link" data-solo-marcar="nenhum">Desmarcar</button></div>
+              <div id="analisePiquetes" class="solo-piquetes"></div>
+            </div>
+            <div class="revisar-linha">
+              <label class="campo"><span>Data da coleta</span><input name="data" type="date"></label>
+              <label class="campo"><span>Profundidade (cm)</span><select name="profundidade"><option value="0-20">0 a 20</option><option value="0-10">0 a 10</option><option value="20-40">20 a 40</option></select></label>
+            </div>
+            <div class="revisar-linha">
+              <label class="campo"><span>pH em CaCl₂</span><input name="ph_cacl2" type="text" inputmode="decimal" autocomplete="off"></label>
+              <label class="campo"><span>pH em água</span><input name="ph_agua" type="text" inputmode="decimal" autocomplete="off"></label>
+              <label class="campo"><span>V (%)</span><input name="v_pct" type="text" inputmode="decimal" autocomplete="off"></label>
+            </div>
+            <div class="revisar-linha">
+              <label class="campo"><span>P (mg/dm³)</span><input name="p_mg_dm3" type="text" inputmode="decimal" autocomplete="off"></label>
+              <label class="campo"><span>K (mg/dm³)</span><input name="k_mg_dm3" type="text" inputmode="decimal" autocomplete="off"></label>
+            </div>
+            <div class="revisar-linha">
+              <label class="campo"><span>Matéria orgânica (g/dm³)</span><input name="mo_g_dm3" type="text" inputmode="decimal" autocomplete="off"></label>
+              <label class="campo"><span>CTC (cmolc/dm³)</span><input name="ctc_cmolc_dm3" type="text" inputmode="decimal" autocomplete="off"></label>
+            </div>
+            <p class="animal-cat">Copie do laudo só o que tiver. Precisa de pelo menos um: pH, V%, P ou K. K no laudo em cmolc/dm³? Multiplique por 391.</p>
+            <label class="campo"><span>Laboratório (opcional)</span><input name="laboratorio" type="text" maxlength="80"></label>
+            <label class="campo"><span>Observações (opcional)</span><input name="observacoes" type="text" maxlength="300"></label>
+            <div id="analisePrevia"></div>
+            <p id="erroAnalise" class="erro" role="alert" hidden></p>
+            <div class="san-botoes">
+              <button type="submit" class="primario">Salvar análise</button>
+              <button type="button" id="btnCancelarAnalise" class="link">Cancelar</button>
+            </div>
+          </form>
+          <p id="okSolo" class="aviso ok" hidden></p>
+        </div>
         <div id="fazendaLotes" class="cartao" hidden>
           <strong>🐮 Lotes de manejo</strong>
           <p class="login-texto">Cada animal fica em um lote. É o lote que entra e sai dos piquetes.</p>

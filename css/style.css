@@ -847,3 +847,11 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 .pastejo-hist { margin: 6px 0 0; padding-left: 10px; border-left: 3px solid var(--borda); display: grid; gap: 6px; }
 .pastejo-hist p { margin: 0; }
 #pastejoPrevia p { margin: 2px 0; }
+/* Adubação e solo (F4d4) */
+#fazendaSolo { display: grid; gap: 10px; }
+.solo-piquetes { display: grid; gap: 4px; }
+.solo-piquetes .marcar { display: flex; align-items: center; gap: 8px; justify-content: flex-start; }
+.solo-piquetes .marcar input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; flex: none; }
+#adubacaoPrevia p, #analisePrevia p { margin: 2px 0; }
+.solo-hist { display: grid; gap: 8px; padding-top: 6px; }
+.solo-hist p { margin: 0; }

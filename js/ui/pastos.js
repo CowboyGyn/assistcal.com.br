@@ -15,10 +15,12 @@ import { lancar } from "../fazenda/sincronizar.js";
 import { lerFila } from "../fazenda/local.js";
 import { sessao } from "../fazenda/api.js";
 import { areaHa, distanciaM, projetar, centro } from "../fazenda/geo.js";
+import { ligarSolo, desenharSolo, esconderSolo } from "./solo.js";
 
 const OPERACOES = new Set(["piquete_salvar", "piquete_inativar", "lote_salvar", "lote_inativar", "lote_mover",
-  "pastejo_entrada", "pastejo_saida", "pastejo_anular", "altura_medir"]);
-const PASTEJO = new Set(["pastejo_entrada", "pastejo_saida", "pastejo_anular", "altura_medir"]);
+  "pastejo_entrada", "pastejo_saida", "pastejo_anular", "altura_medir", "altura_anular",
+  "insumo_salvar", "adubacao", "analise_solo", "solo_anular"]);
+const PASTEJO = new Set(["pastejo_entrada", "pastejo_saida", "pastejo_anular", "altura_medir", "altura_anular"]);
 const GRUPO = { panicum: "Panicum (colonião)", brachiaria: "Braquiária", cynodon: "Cynodon (tifton, estrela)", pennisetum: "Capim-elefante", outro: "Outro" };
 const ESTADO = {
   ocupado: "🐄 ocupado",
@@ -48,11 +50,13 @@ const situacao = (id) => copia?.situacao.find((s) => s.piquete_id === id);
 const adubacao = (id) => copia?.adubacao.find((a) => a.piquete_id === id);
 const lote = (id) => copia?.lotes.find((l) => l.id === id);
 const pastejo = (id) => copia?.pastejos.find((x) => x.id === id);
+const medicao = (id) => (copia?.alturas || []).find((x) => x.id === id);
 const abertosDo = (piqueteId) => (copia?.pastejos || []).filter((x) => x.piquete_id === piqueteId && !x.saida);
 const diasEntre = (de, ate) => Math.round((Date.parse(ate) - Date.parse(de)) / 86400000);
 // lançamentos de pastejo na fila que mexem neste piquete
 const esperaPastejo = (piqueteId) => pendentes.filter((i) => PASTEJO.has(i.operacao) &&
-  (i.dados.piquete_id === piqueteId || pastejo(i.dados.pastejo_id)?.piquete_id === piqueteId));
+  (i.dados.piquete_id === piqueteId || pastejo(i.dados.pastejo_id)?.piquete_id === piqueteId ||
+   (i.operacao === "altura_anular" && medicao(i.dados.id)?.piquete_id === piqueteId)));
 // pastejo com saída/anulação ainda na fila: não oferece o botão de novo
 const pastejoNaFila = (id) => pendentes.some((i) => (i.operacao === "pastejo_saida" || i.operacao === "pastejo_anular") && i.dados.pastejo_id === id);
 // o mais recente do lote (só ele pode ser anulado)
@@ -61,6 +65,7 @@ const historicoAberto = new Set(); // piquetes com o 📜 aberto
 
 export function ligarPastos(opcoes) {
   ctx = opcoes;
+  ligarSolo({ fazenda: () => ctx.fazenda(), depois });
 }
 
 // Chamado pelo fazenda.js sempre que desenha a fazenda (cópias do aparelho).
@@ -75,6 +80,7 @@ export function esconderPastos() {
   pararCerca();
   $("fazendaPastos").hidden = true;
   $("fazendaLotes").hidden = true;
+  esconderSolo();
 }
 
 async function redesenhar() {
@@ -94,6 +100,7 @@ async function redesenhar() {
   desenharLista();
   desenharLotes();
   preencherForrageiras();
+  desenharSolo(copia, pendentes);
 }
 
 // ---------- 🌱 Pastos ----------
@@ -182,6 +189,7 @@ function desenharLista() {
     const esperaP = esperaPastejo(p.id);
     const saidas = abertosDo(p.id).filter((x) => !pastejoNaFila(x.id));
     const hist = (copia.pastejos || []).filter((x) => x.piquete_id === p.id);
+    const medicoes = (copia.alturas || []).filter((x) => x.piquete_id === p.id);
     let agora;
     if (est === "ocupado") {
       agora = `🐄 <b>${escapar(s.lotes_no_piquete)}</b> há ${s.dias_ocupado} dia(s) (desde ${dataBr(s.ocupado_desde)}) · lotação ${n(s.lotacao_instantanea, 2)} UA/ha`;
@@ -206,8 +214,8 @@ function desenharLista() {
           <button type="button" class="link" data-pastejo-entrada="${p.id}">🐄 Entrada de lote</button>
           ${saidas.length ? `<button type="button" class="link" data-pastejo-saida="${p.id}">🚪 Saída</button>` : ""}
           <button type="button" class="link" data-pastejo-altura="${p.id}">📏 Medir altura</button></div>` : ""}
-        ${hist.length ? `<button type="button" class="link" data-pastejo-historico="${p.id}">📜 Pastejos (${hist.length}) ${historicoAberto.has(p.id) ? "▲" : "▼"}</button>` : ""}
-        ${historicoAberto.has(p.id) ? desenharHistorico(p, hist) : ""}
+        ${hist.length || medicoes.length ? `<button type="button" class="link" data-pastejo-historico="${p.id}">📜 Histórico (${hist.length + medicoes.length}) ${historicoAberto.has(p.id) ? "▲" : "▼"}</button>` : ""}
+        ${historicoAberto.has(p.id) ? desenharHistorico(p, hist, medicoes) : ""}
         ${pode && !espera.length ? `<div class="san-botoes">
           <button type="button" class="link" data-piquete-corrigir="${p.id}">Corrigir</button>
           <button type="button" class="link" data-piquete-inativar="${p.id}">Inativar</button></div>` : ""}
@@ -242,6 +250,7 @@ $("pastosLista").addEventListener("click", async (e) => {
     desenharLista();
   }
   if (d.pastejoAnular) await anularPastejo(Number(d.pastejoAnular));
+  if (d.alturaAnular) await anularMedicao(Number(d.alturaAnular));
   const corrigir = e.target.dataset?.piqueteCorrigir;
   const inativar = e.target.dataset?.piqueteInativar;
   if (corrigir) abrirPiquete(piquete(Number(corrigir)));
@@ -528,9 +537,14 @@ formPiquete.addEventListener("submit", umDeCadaVez(async (e) => {
 
 // ---------- Pastejo (F4d3) ----------
 
-function desenharHistorico(p, hist) {
+function desenharHistorico(p, hist, medicoes) {
   const pode = copia.pode_lancar;
-  return `<div class="pastejo-hist">${hist.slice(0, 10).map((x) => {
+  const anulando = new Set(pendentes.filter((i) => i.operacao === "altura_anular").map((i) => i.dados.id));
+  const alturas = medicoes.slice(0, 10).map((x) => `<div><p><b>📏 ${dataBr(x.data_medicao)}</b> · ${n(x.altura_cm, 0)} cm${x.pontos ? ` (média de ${x.pontos} pontos)` : ""}</p>
+      ${x.observacoes ? `<p class="animal-cat">${escapar(x.observacoes)}</p>` : ""}
+      ${anulando.has(x.id) ? `<p class="animal-cat">⏳ anulação esperando subir</p>`
+        : pode ? `<div class="san-botoes"><button type="button" class="link" data-altura-anular="${x.id}">Anular medição</button></div>` : ""}</div>`);
+  return `<div class="pastejo-hist">${alturas.join("")}${hist.slice(0, 10).map((x) => {
     const l = lote(x.lote_id);
     const dias = diasEntre(x.entrada, x.saida || copia.hoje);
     const periodo = x.saida ? `${dataBr(x.entrada)} → ${dataBr(x.saida)} (${dias} dia(s))` : `desde ${dataBr(x.entrada)} (${dias} dia(s), ainda lá)`;
@@ -742,6 +756,20 @@ const anularPastejo = umDeCadaVez(async (id) => {
   }
   await lancar(ctx.fazenda(), "pastejo_anular", { pastejo_id: id, motivo: motivo.trim() },
     `↩️ Anular: ${l?.nome || "lote"} no ${p?.nome || "?"} (entrada ${dataBr(x.entrada)})`);
+  await depois("okPastos");
+});
+
+const anularMedicao = umDeCadaVez(async (id) => {
+  const x = medicao(id);
+  const p = piquete(x.piquete_id);
+  const motivo = prompt(`Anular a medição de ${n(x.altura_cm, 0)} cm do ${p?.nome || "piquete"} em ${dataBr(x.data_medicao)}?\nEla fica guardada como anulada.\n\nMotivo (ex.: lançada em dobro, altura errada):`);
+  if (motivo == null) return;
+  if (!motivo.trim()) {
+    alert("Diga o motivo.");
+    return;
+  }
+  await lancar(ctx.fazenda(), "altura_anular", { id, motivo: motivo.trim() },
+    `↩️ Anular medição de ${n(x.altura_cm, 0)} cm do ${p?.nome || "?"} (${dataBr(x.data_medicao)})`);
   await depois("okPastos");
 });
 
