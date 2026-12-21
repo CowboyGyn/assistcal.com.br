@@ -1141,6 +1141,26 @@ function textoCarencia(id) {
   ].filter(Boolean);
 }
 
+// Limite da fazenda grátis (script 75): os mesmos textos do robô (servidor.texto_aviso_limite).
+// null = fazenda paga (nada a mostrar). "dias" é da hora em que a cópia foi baixada: mostra a data.
+function textoLimite(aviso) {
+  if (!aviso) return "";
+  const { nivel, contam_hoje: contam, limite } = aviso;
+  if (nivel === "ok") {
+    return `<p class="animal-cat">🆓 Fazenda grátis: ${contam} de ${limite} animais contam (machos com menos de 12 meses não contam).</p>`;
+  }
+  let texto;
+  if (nivel === "suspensa") {
+    texto = `🚫 Fazenda grátis acima do limite: ${contam} animais contam (máximo ${limite}). Ela fica suspensa até registrar a saída de algum animal ou assinar um plano.`;
+  } else if (nivel === "vai_suspender") {
+    const quem = aviso.chegando.find((c) => c.vai_suspender);
+    texto = `⚠️ Limite da fazenda grátis: ${quem.rotulo} completa 12 meses em ${dataBr(quem.completa_12_meses)} e passa a contar. Hoje contam ${contam} de ${limite}: com ele a fazenda fica suspensa. Registre a saída de algum animal antes ou assine um plano.`;
+  } else {
+    texto = `⚠️ Fazenda grátis no limite: ${contam} de ${limite} animais. O próximo animal que conta (inclusive bezerra que nascer) não poderá ser cadastrado.`;
+  }
+  return `<p class="animal-alerta">${escapar(texto)}</p>`;
+}
+
 function desenharRebanho(copia) {
   const situacao = $("rebanhoSituacao");
   if (!copia) {
@@ -1164,7 +1184,7 @@ function desenharRebanho(copia) {
   ];
   const leiteFora = animais.filter((a) => a.categoria === "vaca_lactacao" && carenciasHoje.get(a.animal_id)?.leite).length;
   if (leiteFora) caixas.push([leiteFora, "💊 vaca(s) com leite em carência"]);
-  $("rebanhoResumo").innerHTML =
+  $("rebanhoResumo").innerHTML = textoLimite(copia.valor.limite) +
     `<div class="rebanho-numeros">${caixas.map(([n, t]) => `<div><b>${escapar(n)}</b><span>${escapar(t)}</span></div>`).join("")}</div>`;
 
   copiaRebanho = copia;

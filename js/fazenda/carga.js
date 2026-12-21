@@ -20,7 +20,9 @@ export async function baixarRebanho(fazenda) {
     // quem está em carência (script 52): o dia em que o leite/carne libera
     consultar("carencias_ativas", { select: "animal_id,leite_liberado_em,carne_liberada_em,produtos", fazenda_id: `eq.${fazenda}` }),
   ]);
-  const rebanho = { animais, painel, carencias };
+  // limite da fazenda grátis (script 75): null = fazenda paga. Se falhar, segue sem o aviso.
+  const limite = await chamar("aviso_limite_app", { p_fazenda_id: fazenda }).catch(() => null);
+  const rebanho = { animais, painel, carencias, limite };
   await guardar(fazenda, "rebanho", rebanho);
   return rebanho;
 }
