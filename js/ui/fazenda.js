@@ -1,7 +1,8 @@
 // Minha Fazenda (etapa A): login pelo Supabase, nome da pessoa e escolha da fazenda.
 // A lista de fazendas e a escolhida ficam guardadas no aparelho (abre sem internet).
 import { $, escapar } from "./comum.js";
-import { entrar, sair, sessao, consultar, trocarSenha, pedirLinkSenha, voltaDoLink, ErroFazenda } from "../fazenda/api.js";
+import { entrar, sair, sessao, consultar, chamar, trocarSenha, pedirLinkSenha, voltaDoLink, ErroFazenda } from "../fazenda/api.js";
+import { TERMOS_FAZENDA_VERSAO } from "../config.js";
 import { ler, apagarTudo, lerFila } from "../fazenda/local.js";
 import { lancar, sincronizar, descartar, jaViNovidades } from "../fazenda/sincronizar.js";
 import { GERAL } from "../fazenda/carga.js";
@@ -10,6 +11,7 @@ import { montarParcelas } from "../fazenda/parcelas.js";
 
 const CHAVE_PERFIL = "minha-fazenda:perfil"; // { nome, fazendas: [{id, nome}], em }
 const CHAVE_ESCOLHIDA = "minha-fazenda:fazenda"; // id da fazenda escolhida
+const CHAVE_TERMOS = "minha-fazenda:termos"; // { usuario, versao, em, pendente } = aceite dos termos do módulo
 
 const formEntrar = $("formFazendaEntrar");
 const formEsqueci = $("formFazendaEsqueci");
@@ -46,9 +48,17 @@ function guardar(chave, valor) {
 
 function mostrar() {
   const s = sessao();
-  $("fazendaEntrar").hidden = !!s;
-  $("fazendaPainel").hidden = !s;
-  if (!s) return;
+  const aceitar = !!s && !termosAceitos(s); // logado sem o aceite da versão atual: só vê os termos
+  const termos = aceitar || lendoTermos;
+  $("fazendaTermos").hidden = !termos;
+  $("formAceiteFazenda").hidden = !aceitar;
+  $("avisoTermosFazenda").hidden = !aceitar;
+  $("btnFecharTermosFazenda").hidden = aceitar;
+  $("fazendaEntrar").hidden = !!s || termos;
+  $("fazendaPainel").hidden = !s || termos;
+  if (aceitar) conferirTermosNoBanco(s); // talvez já tenha aceitado em outro aparelho
+  if (!s || termos) return;
+  enviarAceite(); // aceite feito sem internet: sobe agora
 
   const perfil = lerGuardado(CHAVE_PERFIL);
   $("fazendaNome").textContent = perfil?.nome || s.usuario.email;
@@ -112,6 +122,89 @@ async function atualizarPerfil() {
   }
 }
 
+// ---------- Termos do Minha Fazenda ----------
+// O aceite fica no aparelho (vale sem internet) e no banco (a prova, script 61).
+
+let lendoTermos = false; // abriu os termos só para ler (pelo link)
+let conferindoTermos = false;
+
+$("versaoTermosFazenda").textContent = TERMOS_FAZENDA_VERSAO;
+
+function termosAceitos(s) {
+  const t = lerGuardado(CHAVE_TERMOS);
+  return !!t && t.usuario === s.usuario.id && t.versao === TERMOS_FAZENDA_VERSAO;
+}
+
+// Sem o aceite no aparelho: procura no banco (aceitou em outro aparelho ou antes de sair).
+async function conferirTermosNoBanco(s) {
+  if (conferindoTermos) return;
+  conferindoTermos = true;
+  try {
+    const r = await consultar("termos_aceites", {
+      select: "versao,aceito_em",
+      perfil_id: `eq.${s.usuario.id}`,
+      versao: `eq.${TERMOS_FAZENDA_VERSAO}`,
+    });
+    if (r.length && sessao()?.usuario.id === s.usuario.id) {
+      guardar(CHAVE_TERMOS, { usuario: s.usuario.id, versao: r[0].versao, em: r[0].aceito_em });
+      mostrar();
+    }
+  } catch {
+    // sem internet: continua a tela de aceite (dá para aceitar sem internet)
+  } finally {
+    conferindoTermos = false;
+  }
+}
+
+// Manda ao banco o aceite que ainda não subiu (só o da pessoa logada).
+async function enviarAceite() {
+  const t = lerGuardado(CHAVE_TERMOS);
+  if (!t?.pendente || !navigator.onLine || sessao()?.usuario.id !== t.usuario) return;
+  try {
+    await chamar("aceitar_termos_fazenda", { p_versao: t.versao, p_aceito_em: t.em, p_navegador: navigator.userAgent });
+    const atual = lerGuardado(CHAVE_TERMOS);
+    if (atual?.usuario === t.usuario && atual.versao === t.versao) {
+      delete atual.pendente;
+      guardar(CHAVE_TERMOS, atual);
+    }
+  } catch {
+    // tenta de novo na próxima vez que abrir ou a internet voltar
+  }
+}
+window.addEventListener("online", enviarAceite);
+
+$("formAceiteFazenda").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const s = sessao();
+  const erro = $("erroAceiteFazenda");
+  if (!s) return mostrar();
+  if (!e.target.elements.aceite.checked) {
+    erro.textContent = "Para continuar, marque a caixa “Li e aceito”.";
+    erro.hidden = false;
+    return;
+  }
+  erro.hidden = true;
+  guardar(CHAVE_TERMOS, { usuario: s.usuario.id, versao: TERMOS_FAZENDA_VERSAO, em: new Date().toISOString(), pendente: true });
+  e.target.reset();
+  window.scrollTo(0, 0);
+  mostrar(); // abre o painel e manda o aceite ao banco
+});
+
+$("btnRecusarFazenda").addEventListener("click", () => sairDoModulo());
+
+document.querySelectorAll("[data-ver-termos-fazenda]").forEach((b) =>
+  b.addEventListener("click", () => {
+    lendoTermos = true;
+    mostrar();
+    window.scrollTo(0, 0);
+  }),
+);
+$("btnFecharTermosFazenda").addEventListener("click", () => {
+  lendoTermos = false;
+  mostrar();
+  window.scrollTo(0, 0);
+});
+
 // ---------- Ações ----------
 
 formEntrar.addEventListener("submit", async (e) => {
@@ -147,10 +240,13 @@ $("fazendaLista").addEventListener("change", (e) => {
   mostrarFazendas(lerGuardado(CHAVE_PERFIL));
 });
 
-$("btnFazendaSair").addEventListener("click", async () => {
+$("btnFazendaSair").addEventListener("click", () => sairDoModulo());
+
+async function sairDoModulo() {
   const pendentes = (await minhaFila()).filter((i) => i.situacao === "pendente").length;
   if (pendentes && !confirm(`Há ${pendentes} lançamento(s) que ainda NÃO subiram para o banco.\n` +
                             "Se sair agora, eles serão PERDIDOS. Sair mesmo assim?")) return;
+  await enviarAceite(); // o aceite feito sem internet sobe antes de sair (se der)
   await sair();
   await apagarTudo().catch(() => {}); // as cópias da fazenda não ficam no aparelho
   try {
@@ -159,8 +255,9 @@ $("btnFazendaSair").addEventListener("click", async () => {
   } catch {
     // nada a fazer
   }
+  lendoTermos = false;
   mostrar();
-});
+}
 
 // ---------- Rebanho (cópia no aparelho) ----------
 

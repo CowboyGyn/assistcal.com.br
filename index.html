@@ -908,7 +908,165 @@
             <button type="submit" class="primario">Mandar o link</button>
             <button type="button" id="btnFazendaVoltarEntrar" class="link">Voltar para Entrar</button>
           </form>
+          <button type="button" class="link link-termos" data-ver-termos-fazenda>Termos de uso e Privacidade do Minha Fazenda</button>
         </div>
+      </div>
+
+      <div id="fazendaTermos" hidden>
+        <div id="avisoTermosFazenda" class="aviso atencao" hidden>
+          Para usar o Minha Fazenda, leia e aceite os Termos de uso e a Política de privacidade do módulo.
+        </div>
+        <article class="cartao termos">
+          <h2>Minha Fazenda: Termos de uso e Política de privacidade</h2>
+          <p class="sub">Módulo Minha Fazenda do Assist Cal · Versão <span id="versaoTermosFazenda"></span> ·
+            vigente desde 21/12/2026</p>
+          <p>Estes termos valem para o módulo <b>Minha Fazenda</b>, no app e no WhatsApp. Eles completam os Termos
+            de uso do Assist Cal: no que forem diferentes, para o Minha Fazenda valem estes.</p>
+
+          <h3>1. Quem é o responsável</h3>
+          <p>O Minha Fazenda é desenvolvido e mantido por <b>Weder de Lima Vieira</b>, zootecnista, pessoa física,
+            com atuação em Goiânia/GO, responsável (controlador) pelos dados pessoais tratados no módulo.
+            Contato: <a href="mailto:zootecnicaateg@gmail.com">zootecnicaateg@gmail.com</a> ou WhatsApp
+            <a href="https://wa.me/5562991176151">(62) 9 9117-6151</a>.</p>
+
+          <h3>2. O que é o Minha Fazenda</h3>
+          <p>Um sistema de gestão da fazenda de leite: rebanho (partos, coberturas, leite, peso, sanidade),
+            despesas, receitas, contas e indicadores. Os lançamentos podem ser feitos pelo app (inclusive sem
+            internet) e pelo WhatsApp, por foto, PDF, áudio ou texto. Diferente da calculadora, <b>os dados do
+            Minha Fazenda ficam guardados num banco de dados na internet</b>, para que as pessoas da mesma fazenda
+            trabalhem juntas.</p>
+
+          <h3>3. Quem vê o quê</h3>
+          <ul>
+            <li>Cada fazenda tem um dono, que decide quem participa e com qual papel: gerente, funcionário,
+              técnico zootécnico ou técnico financeiro/gerencial.</li>
+            <li>Quem participa da fazenda vê o rebanho e os lançamentos dela. A parte de dinheiro (contas, saldos,
+              aprovação, DRE, fluxo de caixa) só aparece para o dono, o gerente e o técnico financeiro.</li>
+            <li>Cada lançamento guarda <b>quem lançou</b> e quando, e isso aparece para as pessoas da fazenda.</li>
+            <li>O responsável (item 1) tem acesso técnico a todos os dados, só para manter o sistema, dar suporte e
+              corrigir erros.</li>
+          </ul>
+
+          <h3>4. Uso e responsabilidade</h3>
+          <ul>
+            <li>Os números, os indicadores e os alertas são <b>apoio à decisão</b>. Eles não substituem o
+              acompanhamento técnico, o médico-veterinário, o contador nem a bula ou a receita dos produtos.</li>
+            <li><b>Carência:</b> o alerta de leite ou carne em carência é uma ajuda e depende do que foi lançado.
+              A decisão de mandar o leite para o tanque ou um animal para o abate é de quem a toma.</li>
+            <li><b>Inteligência artificial:</b> a leitura de notas, extratos, demonstrativos, áudios e recados é
+              feita por IA e <b>pode errar</b>. Por isso o que ela lê entra como <b>pendente</b> e precisa ser
+              conferido antes de ser aprovado.</li>
+            <li>Você é responsável pela veracidade do que lança. O que está errado não é apagado: é anulado,
+              estornado ou rejeitado, com o motivo, e o histórico fica guardado.</li>
+            <li>O acesso é pessoal: não compartilhe sua senha. Use o módulo de forma lícita e sem tentar
+              prejudicar seu funcionamento. O acesso pode ser suspenso em caso de uso indevido.</li>
+            <li>O sistema é oferecido como está. Podem ocorrer erros ou interrupções, que serão corrigidos assim que
+              possível.</li>
+          </ul>
+
+          <h3>5. Quais dados são coletados</h3>
+          <ul>
+            <li><b>Seus dados:</b> nome, e-mail, celular e senha (guardada de forma cifrada), papéis em cada fazenda
+              e o aceite destes termos (data, hora, versão e navegador).</li>
+            <li><b>Dados da fazenda:</b> animais e eventos do rebanho, produção de leite, sanidade, despesas,
+              receitas, contas, extratos, notas fiscais e demonstrativos, que podem conter nomes, CPF ou CNPJ de
+              fornecedores e compradores.</li>
+            <li><b>O que você manda pelo WhatsApp:</b> seu número, fotos, PDFs, áudios e textos.</li>
+            <li><b>Registro de cada lançamento feito pelo app:</b> quem lançou, a hora no aparelho, a hora em que
+              chegou e, se você permitir, o local (item 6).</li>
+          </ul>
+
+          <h3>6. Localização (GPS)</h3>
+          <ul>
+            <li>O app pode guardar <b>o local onde você estava</b> (latitude, longitude e precisão) no momento de
+              cada lançamento, e o dono ou o gerente pode gravar o <b>local da fazenda</b>.</li>
+            <li>Serve para conferir onde os lançamentos foram feitos (por exemplo, se foram feitos na fazenda) e,
+              no futuro, para mapas de pastos e piquetes.</li>
+            <li>O app <b>só pega o local na hora de um lançamento</b>, nunca em segundo plano nem com o app
+              fechado.</li>
+            <li>O navegador pede a sua permissão. Você pode negar ou desligar a qualquer momento nas configurações
+              do celular: os lançamentos continuam funcionando, só ficam sem o local.</li>
+            <li>Hoje o local de cada lançamento é visto só por você e pelo responsável (item 1). Se isso mudar
+              (por exemplo, o dono da fazenda passar a ver), estes termos serão atualizados e um novo aceite será
+              pedido.</li>
+          </ul>
+
+          <h3>7. Para que os dados são usados</h3>
+          <ul>
+            <li>Fazer o sistema funcionar: lançar, conferir, aprovar e calcular os indicadores da fazenda.</li>
+            <li>Controlar quem tem acesso a cada fazenda e a cada parte dela.</li>
+            <li>Dar suporte, corrigir erros e melhorar o sistema.</li>
+          </ul>
+          <p>O tratamento se baseia na necessidade de prestar o serviço que você pediu, no seu consentimento e no
+            cumprimento de obrigações legais (Lei 13.709/2018, LGPD, art. 7º, incisos I, II e V).</p>
+
+          <h3>8. Com quem os dados são compartilhados</h3>
+          <p>Os dados <b>não são vendidos</b>. Para o sistema funcionar, eles passam por estes fornecedores, que
+            atuam só como prestadores de serviço e podem guardar ou processar os dados <b>fora do Brasil</b>
+            (LGPD, art. 33), seguindo suas próprias regras de segurança:</p>
+          <ul>
+            <li><b>Supabase</b>: banco de dados e login.</li>
+            <li><b>Google (Gemini)</b> e <b>Anthropic (Claude)</b>: inteligência artificial que lê os documentos,
+              áudios e recados enviados.</li>
+            <li><b>WhatsApp (Meta)</b>: quando você usa o WhatsApp para mandar ou receber mensagens.</li>
+            <li><b>GitHub</b>: hospedagem do app (não recebe os dados da fazenda).</li>
+          </ul>
+
+          <h3>9. Por quanto tempo</h3>
+          <ul>
+            <li>Os dados da fazenda ficam guardados enquanto a fazenda existir no sistema. Se a assinatura vencer,
+              o acesso é suspenso, mas <b>nada é apagado</b>: tudo volta quando ela for renovada.</li>
+            <li>Se você pedir para sair do sistema e apagar seus dados, o seu acesso termina e o seu cadastro (nome,
+              e-mail e celular) é apagado ou tornado anônimo em até 15 dias. Os <b>lançamentos que você fez
+              continuam na fazenda</b>, porque fazem parte do histórico e da contabilidade dela e podem ser
+              exigidos por lei (LGPD, art. 16).</li>
+            <li>O dono pode pedir uma cópia dos dados da fazenda ou a exclusão da fazenda. Os registros que a lei
+              mandar guardar ficam pelo prazo legal.</li>
+            <li>O registro do aceite destes termos é guardado como prova.</li>
+          </ul>
+
+          <h3>10. Seus direitos</h3>
+          <p>Você pode, a qualquer momento, pedir para confirmar quais dados temos, ter acesso a eles, corrigi-los,
+            pedir a exclusão (veja o item 9) ou revogar o seu consentimento (LGPD, art. 18), pelo e-mail ou
+            WhatsApp do item 1. Sem o aceite destes termos não é possível usar o Minha Fazenda.</p>
+
+          <h3>11. Segurança</h3>
+          <p>Cada pessoa só alcança os dados das fazendas de que participa, conforme o seu papel, por regras do
+            próprio banco de dados. A comunicação é criptografada (HTTPS). Nenhum sistema é totalmente seguro: use
+            uma senha que você não usa em outros serviços e avise o responsável se suspeitar de uso indevido do
+            seu acesso.</p>
+
+          <h3>12. Dados guardados no aparelho</h3>
+          <p>Para funcionar sem internet, o app guarda no seu aparelho a sessão de acesso, uma cópia dos dados das
+            suas fazendas e os lançamentos ainda não enviados. O botão “Sair do Minha Fazenda” apaga essa cópia.
+            <b>Lançamentos que ainda não subiram são perdidos</b> se você sair, limpar os dados do navegador ou
+            fechar uma janela anônima: sincronize antes.</p>
+
+          <h3>13. Fazenda grátis e assinatura</h3>
+          <p>Cada pessoa pode ter uma fazenda grátis, com até 5 animais (machos com menos de 12 meses não contam).
+            Acima disso, ou para mais fazendas, é preciso assinatura, que é por fazenda. Valores e condições são
+            combinados com o responsável e podem mudar com aviso prévio no app.</p>
+
+          <h3>14. Mudanças nestes termos</h3>
+          <p>Estes termos podem ser atualizados. Quando isso acontecer, o app e o WhatsApp avisarão e um novo aceite
+            será pedido.</p>
+
+          <h3>15. Lei e foro</h3>
+          <p>Estes termos seguem a lei brasileira. Fica eleito o foro da comarca de Goiânia/GO, ressalvado o direito
+            do consumidor de propor ação no foro do seu domicílio.</p>
+        </article>
+
+        <form id="formAceiteFazenda" class="cartao" novalidate hidden>
+          <label class="check">
+            <input name="aceite" type="checkbox">
+            <span>Li e aceito os Termos de uso e a Política de privacidade do Minha Fazenda, inclusive o uso da
+              localização (item 6) e da inteligência artificial (itens 4 e 8).</span>
+          </label>
+          <p id="erroAceiteFazenda" class="erro" role="alert" hidden></p>
+          <button type="submit" class="primario">Aceitar e continuar</button>
+          <button type="button" id="btnRecusarFazenda" class="link">Não aceito — sair do Minha Fazenda</button>
+        </form>
+        <button type="button" id="btnFecharTermosFazenda" class="secundario fechar-termos" hidden>Voltar</button>
       </div>
 
       <div id="fazendaPainel" hidden>
@@ -1288,6 +1446,7 @@
           <p id="okFazendaSenha" class="aviso ok" hidden></p>
           <button type="button" id="btnFazendaTrocarSenha" class="link">Trocar minha senha</button>
           <button type="button" id="btnFazendaSair" class="secundario">Sair do Minha Fazenda</button>
+          <button type="button" class="link link-termos" data-ver-termos-fazenda>Termos de uso e Privacidade do Minha Fazenda</button>
         </div>
       </div>
     </section>
