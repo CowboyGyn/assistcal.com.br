@@ -1162,6 +1162,10 @@
               <option value="aborto">⚠️ Aborto</option>
               <option value="secagem">🛑 Secagem</option>
               <option value="saida">🚪 Saída (venda, descarte, morte...)</option>
+              <option value="desmama">🍼➡️🌾 Desmama</option>
+              <option value="peso">⚖️ Peso / ECC</option>
+              <option value="liberacao">🐂 Liberação da novilha para cobertura</option>
+              <option value="inducao">💉🥛 Indução de lactação</option>
             </select>
           </label>
           <label class="campo">
@@ -1237,6 +1241,32 @@
               </select>
             </label>
             <label class="campo"><span>Motivo</span><select name="motivo_saida"></select></label>
+          </fieldset>
+
+          <fieldset class="evento-campos" data-para="desmama liberacao">
+            <label class="campo"><span>Peso em kg (opcional)</span><input name="peso_animal" type="text" inputmode="decimal" autocomplete="off"></label>
+          </fieldset>
+
+          <fieldset class="evento-campos" data-para="peso">
+            <label class="campo"><span>Como pesou</span>
+              <select name="metodo_peso"><option value="balanca">Balança</option><option value="fita">Fita (perímetro do peito)</option></select>
+            </label>
+            <label class="campo"><span>Peso em kg</span><input name="peso_kg" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label class="campo" data-fita hidden><span>Ou a medida da fita em cm (o peso é calculado; só holandês)</span><input name="perimetro_cm" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label class="campo"><span>ECC, escore de 1 a 5 (opcional)</span>
+              <select name="ecc"><option value="">—</option></select>
+            </label>
+          </fieldset>
+
+          <fieldset class="evento-campos" data-para="inducao">
+            <label class="campo"><span>Etapa</span>
+              <select name="etapa_inducao">
+                <option value="inicio">Começou o protocolo (hormônios)</option>
+                <option value="ordenha">Começou a ordenhar (fecha a indução)</option>
+              </select>
+            </label>
+            <label class="campo" data-inducao-inicio><span>Protocolo (opcional)</span><input name="protocolo" type="text" maxlength="120"></label>
+            <label class="campo" data-inducao-inicio><span>Veterinário (opcional)</span><input name="veterinario" type="text" maxlength="80"></label>
           </fieldset>
 
           <label class="campo"><span id="eventoObsTitulo">Observações (opcional)</span><input name="observacoes" type="text" maxlength="300"></label>

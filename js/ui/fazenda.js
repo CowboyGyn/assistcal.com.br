@@ -1541,7 +1541,8 @@ async function desenharControleLeite() {
 }
 $("leiteDia").addEventListener("change", desenharControleLeite);
 
-// ---------- Lançar no rebanho: cobertura, diagnóstico, parto/aborto, secagem, saída ----------
+// ---------- Lançar no rebanho: cobertura, diagnóstico, parto/aborto, secagem, saída,
+// desmama, peso/ECC, liberação para cobertura e indução de lactação (script 73) ----------
 // Mesmos eventos do WhatsApp (lancar_rebanho_evento, script 49): o banco confere as regras ao subir.
 
 const formEvento = $("formEvento");
@@ -1554,8 +1555,21 @@ const ANIMAIS_DO_EVENTO = {
   aborto: (a) => FEMEAS_ADULTAS.includes(a.categoria),
   secagem: (a) => a.categoria === "vaca_lactacao",
   saida: () => true,
+  desmama: (a) => a.categoria === "bezerra_aleitamento" || a.categoria === "bezerro_aleitamento",
+  peso: () => true,
+  liberacao: (a) => a.categoria === "novilha_recria" || a.categoria === "bezerra_desmamada",
+  inducao: (a) => FEMEAS_ADULTAS.includes(a.categoria) && a.categoria !== "vaca_lactacao",
 };
-const NOME_EVENTO = { cobertura: "💉 Cobertura", diagnostico: "🔎 Diagnóstico", parto: "🍼 Parto", aborto: "⚠️ Aborto", secagem: "🛑 Secagem", saida: "🚪 Saída" };
+const NOME_EVENTO = { cobertura: "💉 Cobertura", diagnostico: "🔎 Diagnóstico", parto: "🍼 Parto", aborto: "⚠️ Aborto",
+  secagem: "🛑 Secagem", saida: "🚪 Saída", desmama: "🍼➡️🌾 Desmama", peso: "⚖️ Peso", liberacao: "🐂 Liberação para cobertura",
+  inducao: "💉🥛 Indução" };
+const TITULO_ANIMAL = { saida: "Animal", peso: "Animal", secagem: "Vaca (em lactação)", desmama: "Bezerro(a) em aleitamento",
+  liberacao: "Novilha (ainda não liberada)", inducao: "Fêmea (fora de lactação)" };
+const VAZIO_EVENTO = { secagem: "nenhuma vaca em lactação", desmama: "nenhum bezerro em aleitamento",
+  liberacao: "nenhuma novilha para liberar" };
+// faixas iguais às do banco e do WhatsApp (leitor_rebanho.py)
+const FAIXA_PESO = { desmama: [20, 400], liberacao: [100, 900], peso: [10, 1500] };
+const FAIXA_FITA = [50, 260];
 let animaisDoRebanho = [];
 let cadastrosRebanho = { touros: [], motivos: [] };
 
@@ -1570,6 +1584,9 @@ function preencherEvento(rebanho, cadastros) {
   f.touro.value = touroAntes;
   if (!f.data.value) f.data.value = hojeIso();
   f.data.max = hojeIso();
+  if (f.ecc.options.length === 1) {
+    for (let v = 1; v <= 5; v += 0.25) f.ecc.add(new Option(numBr(v, 2), String(v)));
+  }
   ajustarEvento();
 }
 
@@ -1578,19 +1595,22 @@ function ajustarEvento() {
   const f = formEvento.elements;
   const tipo = f.tipo.value;
   for (const bloco of formEvento.querySelectorAll(".evento-campos")) {
-    bloco.hidden = bloco.dataset.para !== tipo; // aborto não tem crias: o bloco do parto fica escondido
+    bloco.hidden = !bloco.dataset.para.split(" ").includes(tipo); // aborto não tem crias: o bloco do parto fica escondido
   }
   // animais
   const antes = f.animal.value;
   const lista = animaisDoRebanho.filter(ANIMAIS_DO_EVENTO[tipo])
     .sort((a, b) => (tipo === "parto" || tipo === "aborto" ? Number(!!b.prenhe) - Number(!!a.prenhe) : 0)
       || rotulo(a).localeCompare(rotulo(b), "pt-BR"));
-  const vazio = tipo === "secagem" ? "nenhuma vaca em lactação" : "nenhum animal para este evento";
+  const vazio = VAZIO_EVENTO[tipo] || "nenhum animal para este evento";
   f.animal.innerHTML = lista.length
     ? `<option value="">Escolha</option>` + lista.map((a) => `<option value="${a.animal_id}">${escapar(rotulo(a))} · ${CATEGORIAS[a.categoria] || a.categoria}${a.prenhe ? ` 🤰${a.previsao_parto ? ` parto prev. ${dataBr(a.previsao_parto)}` : ""}` : ""}</option>`).join("")
     : `<option value="">(${vazio})</option>`;
   if (lista.some((a) => String(a.animal_id) === antes)) f.animal.value = antes;
-  $("eventoAnimalTitulo").textContent = tipo === "saida" ? "Animal" : tipo === "secagem" ? "Vaca (em lactação)" : "Fêmea";
+  $("eventoAnimalTitulo").textContent = TITULO_ANIMAL[tipo] || "Fêmea";
+  // peso: a medida da fita só no método fita; indução: protocolo e veterinário só no começo
+  formEvento.querySelector("[data-fita]").hidden = f.metodo_peso.value !== "fita";
+  for (const el of formEvento.querySelectorAll("[data-inducao-inicio]")) el.hidden = f.etapa_inducao.value !== "inicio";
   $("eventoObsTitulo").textContent = tipo === "saida" ? "Detalhe (opcional)" : "Observações (opcional)";
   // cobertura: touro sem cadastro e sexado (monta não tem sêmen)
   formEvento.querySelector("[data-touro-texto]").hidden = f.touro.value !== "texto";
@@ -1607,7 +1627,7 @@ function ajustarEvento() {
 }
 
 formEvento.addEventListener("change", (e) => {
-  if (["tipo", "touro", "tipo_cobertura", "gemeos", "situacao"].includes(e.target.name)) ajustarEvento();
+  if (["tipo", "touro", "tipo_cobertura", "gemeos", "situacao", "metodo_peso", "etapa_inducao"].includes(e.target.name)) ajustarEvento();
 });
 
 function criaDoForm(f, n) {
@@ -1661,6 +1681,30 @@ formEvento.addEventListener("submit", umDeCadaVez(async (e) => {
     evento = { tipo: "saida", animal_id: animal.animal_id, data: f.data.value, situacao: f.situacao.value,
       motivo: f.motivo_saida.value, detalhe: obs };
     detalhe = `${f.situacao.selectedOptions[0].text}: ${f.motivo_saida.selectedOptions[0]?.text || ""}`;
+  } else if (!problema && (tipo === "desmama" || tipo === "liberacao")) {
+    const kg = numero(f.peso_animal.value);
+    const [min, max] = FAIXA_PESO[tipo];
+    if (kg !== null && !(kg >= min && kg <= max)) problema = `O peso precisa estar entre ${min} e ${max} kg.`;
+    evento = { tipo, animal_id: animal.animal_id, data: f.data.value, peso_kg: kg, observacoes: obs };
+    detalhe = kg !== null ? `${numBr(kg)} kg` : "";
+  } else if (!problema && tipo === "peso") {
+    const fita = f.metodo_peso.value === "fita";
+    const kg = numero(f.peso_kg.value);
+    const cm = fita ? numero(f.perimetro_cm.value) : null;
+    const ecc = f.ecc.value ? Number(f.ecc.value) : null;
+    const [min, max] = FAIXA_PESO.peso;
+    if (kg === null && cm === null) problema = fita ? "Informe o peso em kg ou a medida da fita em cm." : "Informe o peso em kg.";
+    else if (kg !== null && !(kg >= min && kg <= max)) problema = `O peso precisa estar entre ${min} e ${max} kg.`;
+    else if (cm !== null && !(cm >= FAIXA_FITA[0] && cm <= FAIXA_FITA[1])) problema = `A fita precisa estar entre ${FAIXA_FITA[0]} e ${FAIXA_FITA[1]} cm.`;
+    evento = { tipo: "peso", data: f.data.value, metodo: fita ? "fita" : "balanca",
+      pesagens: [{ animal_id: animal.animal_id, peso_kg: kg, perimetro_cm: cm, ecc, observacoes: obs }] };
+    detalhe = [kg !== null ? `${numBr(kg)} kg` : `fita ${numBr(cm)} cm`, ecc ? `ECC ${numBr(ecc, 2)}` : ""].filter(Boolean).join(", ");
+  } else if (!problema && tipo === "inducao") {
+    const inicio = f.etapa_inducao.value === "inicio";
+    evento = { tipo: "inducao", animal_id: animal.animal_id, data: f.data.value, etapa: f.etapa_inducao.value,
+      protocolo: inicio ? f.protocolo.value.trim() || null : null, veterinario: inicio ? f.veterinario.value.trim() || null : null,
+      observacoes: obs };
+    detalhe = inicio ? `começo do protocolo${evento.protocolo ? ` (${evento.protocolo})` : ""}` : "começou a ordenhar";
   }
   if (problema) {
     erro.textContent = problema;
@@ -1676,7 +1720,8 @@ formEvento.addEventListener("submit", umDeCadaVez(async (e) => {
   if (tipo === "saida" && !confirm(`${resumo}${avisoCarne}\n\nO animal sai do rebanho ativo. Confirma?`)) return;
   await lancar(fazendaDoRebanho, "rebanho", evento, resumo);
   // limpa o que é de cada animal; mantém o tipo e a data (para lançar o próximo)
-  for (const campo of ["animal", "touro_texto", "inseminador", "resultado", "sexo1", "situacao1", "nome1", "sexo2", "situacao2", "nome2", "observacoes"]) f[campo].value = "";
+  for (const campo of ["animal", "touro_texto", "inseminador", "resultado", "sexo1", "situacao1", "nome1", "sexo2", "situacao2", "nome2",
+    "observacoes", "peso_animal", "peso_kg", "perimetro_cm", "ecc", "protocolo", "veterinario"]) f[campo].value = "";
   f.gemeos.checked = false;
   f.sexado.checked = false;
   ajustarEvento();
