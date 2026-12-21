@@ -10,13 +10,17 @@
 import { chamar, sessao } from "./api.js";
 import { enfileirar, lerFila, tirarDaFila, guardar, ler } from "./local.js";
 import { baixarTudo } from "./carga.js";
+import { localDoLancamento } from "./gps.js";
 
 let rodando = null; // uma sincronização de cada vez
 
 // Novo lançamento: entra na fila (vale mesmo sem internet).
+// local = onde a pessoa estava (script 60); vazio se ela desligou ou negou o GPS. O local da
+// fazenda já vem nos dados (operação fazenda_local) e não precisa de outro.
 export async function lancar(fazenda, operacao, dados, resumo) {
   const s = sessao();
   if (!s) throw new Error("Entre com o seu login.");
+  const local = operacao === "fazenda_local" ? null : await localDoLancamento();
   const item = {
     codigo: crypto.randomUUID(),
     usuario: s.usuario.id,
@@ -24,6 +28,7 @@ export async function lancar(fazenda, operacao, dados, resumo) {
     operacao,
     dados,
     resumo,
+    local,
     criada_em: new Date().toISOString(),
     situacao: "pendente",
     erro: null,
@@ -64,6 +69,7 @@ async function executar(fazenda) {
         p_operacao: item.operacao,
         p_dados: item.dados,
         p_criada_em: item.criada_em,
+        p_local: item.local ?? null, // itens antigos da fila não têm
       });
       await tirarDaFila(item.codigo);
       resultado.enviados.push({ item, resposta: r });

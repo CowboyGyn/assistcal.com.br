@@ -1080,6 +1080,11 @@
           <div id="fazendaLista" class="lista-fazendas"></div>
           <p id="fazendaEscolhida" class="fazenda-escolhida"></p>
           <p id="fazendaAtualizado" class="login-texto"></p>
+          <div id="fazendaLocal" class="fazenda-local" hidden>
+            <p id="localSituacao" class="login-texto"></p>
+            <button type="button" id="btnLocalFazenda" class="secundario" hidden>📍 Gravar o local da fazenda (estou na sede)</button>
+            <div id="localMensagem"></div>
+          </div>
         </div>
         <div id="fazendaSync" class="cartao" hidden>
           <div class="rebanho-topo">
@@ -1443,6 +1448,10 @@
             <button type="submit" class="primario">Gravar a senha nova</button>
             <button type="button" id="btnFazendaSenhaCancelar" class="link">Cancelar</button>
           </form>
+          <label class="check">
+            <input type="checkbox" id="gpsLancamentos">
+            <span>📍 Guardar o local onde eu estava em cada lançamento, neste aparelho (item 6 dos termos)</span>
+          </label>
           <p id="okFazendaSenha" class="aviso ok" hidden></p>
           <button type="button" id="btnFazendaTrocarSenha" class="link">Trocar minha senha</button>
           <button type="button" id="btnFazendaSair" class="secundario">Sair do Minha Fazenda</button>

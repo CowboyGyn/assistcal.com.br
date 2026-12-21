@@ -3,7 +3,7 @@
 // só o que mudou e a subir a fila do que foi lançado sem internet.
 // As regras do banco (RLS) decidem o que cada pessoa recebe: quem não é do financeiro,
 // por exemplo, recebe a lista de contas financeiras vazia.
-import { consultar, chamar } from "./api.js";
+import { consultar, chamar, sessao } from "./api.js";
 import { guardar } from "./local.js";
 
 // Plano de contas e centros valem para todas as fazendas: ficam guardados na "fazenda 0".
@@ -87,7 +87,16 @@ export async function baixarCadastros(fazenda) {
     consultar("exames_sanitarios_lista", { select: "codigo,nome,tipo_resultado,unidade", ativo: "eq.true", order: "nome" }),
     consultar("procedimentos_lista", { select: "codigo,nome,sexo", ativo: "eq.true", order: "nome" }),
   ]);
-  const cadastros = { touros, motivos, produtos, doencas, exames, procedimentos };
+  // GPS (script 60): o local gravado da fazenda e se a pessoa pode gravá-lo (dono, gerente ou admin)
+  const eu = sessao()?.usuario.id;
+  const [fazendas, papeis, perfil] = await Promise.all([
+    consultar("fazendas", { select: "latitude,longitude,precisao_m", id: `eq.${fazenda}` }),
+    consultar("membros_fazenda", { select: "papel", fazenda_id: `eq.${fazenda}`, perfil_id: `eq.${eu}`, data_fim: "is.null" }),
+    consultar("perfis", { select: "administrador_sistema", id: `eq.${eu}` }),
+  ]);
+  const local = fazendas[0] || {};
+  const podeLocal = !!perfil[0]?.administrador_sistema || papeis.some((p) => ["dono", "gerente"].includes(p.papel));
+  const cadastros = { touros, motivos, produtos, doencas, exames, procedimentos, local, podeLocal };
   await Promise.all([guardar(GERAL, "plano", { plano, centros }), guardar(fazenda, "cadastros", cadastros)]);
   return { plano, centros, ...cadastros };
 }

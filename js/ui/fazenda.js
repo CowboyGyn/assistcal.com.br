@@ -8,6 +8,7 @@ import { lancar, sincronizar, descartar, jaViNovidades } from "../fazenda/sincro
 import { GERAL } from "../fazenda/carga.js";
 import { calcularDre, mesesDoDre } from "../fazenda/dre.js";
 import { montarParcelas } from "../fazenda/parcelas.js";
+import { pegarLocal, gpsLigado, ligarGps } from "../fazenda/gps.js";
 
 const CHAVE_PERFIL = "minha-fazenda:perfil"; // { nome, fazendas: [{id, nome}], em }
 const CHAVE_ESCOLHIDA = "minha-fazenda:fazenda"; // id da fazenda escolhida
@@ -282,6 +283,8 @@ async function carregarRebanho(fazenda) {
   $("fazendaGerencial").hidden = !fazenda;
   if (!fazenda) $("fazendaGastos").hidden = true; // com fazenda: só aparece para o financeiro
   if (!fazenda) $("fazendaFluxo").hidden = true;
+  if (!fazenda) $("fazendaLocal").hidden = true;
+  $("localMensagem").innerHTML = "";
   if (!fazenda) return;
   if (fazendaDoRebanho !== fazenda) {
     $("rebanhoResumo").innerHTML = "";
@@ -340,6 +343,7 @@ async function desenharTudo(fazenda) {
   preencherEvento(rebanho, cadastros);
   preencherSanidade(rebanho, cadastros);
   preencherDespesa(plano);
+  await desenharLocal(cadastros);
   await desenharDespesas(despesas, plano, cadastros);
   desenharGerencial(gerencial);
   copiaGastos = gastos || null;
@@ -347,6 +351,70 @@ async function desenharTudo(fazenda) {
   desenharGastos();
   desenharFluxo(fluxo);
 }
+
+// ---------- Local da fazenda (etapa F1, script 60) ----------
+const MAX_PRECISAO = 200; // a mesma regra do banco (app_fazenda_local)
+const grau = (v) => Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 5, maximumFractionDigits: 5 });
+let podeGravarLocal = false;
+
+async function desenharLocal(copia) {
+  const c = copia?.valor;
+  const local = c?.local || {};
+  podeGravarLocal = !!c?.podeLocal;
+  const esperando = (await minhaFila()).some((i) => i.operacao === "fazenda_local" && i.fazenda === fazendaDoRebanho
+                                                    && i.situacao === "pendente");
+  let texto;
+  if (local.latitude != null) {
+    const mapa = `https://www.google.com/maps?q=${local.latitude},${local.longitude}`;
+    texto = `📍 Local da fazenda: ${grau(local.latitude)}, ${grau(local.longitude)}` +
+      (local.precisao_m != null ? ` (± ${Math.round(local.precisao_m)} m)` : "") +
+      ` · <a href="${mapa}" target="_blank" rel="noopener">ver no mapa</a>`;
+  } else {
+    texto = "📍 O local da fazenda ainda não foi gravado." +
+      (podeGravarLocal ? "" : " Só o dono ou o gerente pode gravar.");
+  }
+  if (esperando) texto += "<br>⏳ Local novo esperando subir (sincronize com internet).";
+  $("localSituacao").innerHTML = texto;
+  $("btnLocalFazenda").hidden = !podeGravarLocal;
+  $("btnLocalFazenda").textContent = local.latitude != null
+    ? "📍 Trocar o local da fazenda (estou na sede)" : "📍 Gravar o local da fazenda (estou na sede)";
+  $("fazendaLocal").hidden = false;
+}
+
+$("btnLocalFazenda").addEventListener("click", async () => {
+  const fazenda = fazendaDoRebanho;
+  const caixa = $("localMensagem");
+  const botao = $("btnLocalFazenda");
+  if (fazenda == null) return;
+  botao.disabled = true;
+  caixa.innerHTML = `<p class="login-texto">📡 Procurando o GPS... (pode levar alguns segundos)</p>`;
+  const l = await pegarLocal({ precisa: true, maximoMs: 20000 });
+  botao.disabled = false;
+  if (l.lat == null) {
+    caixa.innerHTML = `<p class="aviso atencao">Não consegui a localização: ${escapar(l.erro)}.` +
+      (l.negado ? " Libere a localização para este site nas configurações do navegador e tente de novo." : "") + "</p>";
+    return;
+  }
+  if (l.precisao_m > MAX_PRECISAO) {
+    caixa.innerHTML = `<p class="aviso atencao">O GPS está impreciso (± ${l.precisao_m} m). ` +
+      "Vá para um lugar aberto, espere um pouco e tente de novo.</p>";
+    return;
+  }
+  const nome = lerGuardado(CHAVE_PERFIL)?.fazendas?.find((f) => f.id === fazenda)?.nome || "a fazenda";
+  if (!confirm(`Gravar este ponto (${grau(l.lat)}, ${grau(l.lon)}, ± ${l.precisao_m} m) como o local de ${nome}?`)) {
+    caixa.innerHTML = "";
+    return;
+  }
+  await lancar(fazenda, "fazenda_local", { latitude: l.lat, longitude: l.lon, precisao_m: l.precisao_m },
+               `📍 Local da fazenda (± ${l.precisao_m} m)`);
+  caixa.innerHTML = ""; // o ⏳ aparece na linha do local e o ✅ no quadro 🔄 Sincronização
+  await desenharLocal(await ler(fazenda, "cadastros").catch(() => undefined));
+  atualizarRebanho(fazenda); // sincroniza agora (se houver internet) e redesenha
+});
+
+// Local de cada lançamento: liga/desliga neste aparelho (etapa F2)
+$("gpsLancamentos").checked = gpsLigado();
+$("gpsLancamentos").addEventListener("change", (e) => ligarGps(e.target.checked));
 
 // ---------- Fluxo de caixa (script 58): igual ao fluxo_caixa.py, por fazenda ----------
 function desenharFluxo(copia) {
