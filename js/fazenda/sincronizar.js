@@ -7,17 +7,33 @@
 //   ❌ o banco recusou (regra, repetido, sem permissão) → fica na fila como "recusada", com o motivo,
 //      até a pessoa descartar;
 //   📴 sem internet ou acesso vencido → para tudo e tenta de novo depois (o item continua pendente).
-import { chamar, sessao } from "./api.js";
+import { chamar, sessao, subirArquivo } from "./api.js";
 import { enfileirar, lerFila, tirarDaFila, guardar, ler } from "./local.js";
 import { baixarTudo } from "./carga.js";
 import { localDoLancamento } from "./gps.js";
 
 let rodando = null; // uma sincronização de cada vez
 
+// Recado de voz (F3, script 63): sobe o áudio para a pasta da pessoa e põe na fila da IA.
+async function enviarRecado(item) {
+  const tipo = (item.dados.tipo || "audio/webm").split(";")[0].trim(); // "audio/webm;codecs=opus" -> "audio/webm"
+  const caminho = `${item.usuario}/${item.codigo}.${tipo.split("/")[1] || "webm"}`;
+  await subirArquivo("recados", caminho, item.audio, tipo);
+  return chamar("enviar_recado_app", {
+    p_codigo: item.codigo,
+    p_fazenda_id: item.fazenda,
+    p_caminho: caminho,
+    p_tipo: tipo,
+    p_duracao_s: item.dados.duracao_s ?? null,
+    p_gravado_em: item.criada_em,
+  });
+}
+
 // Novo lançamento: entra na fila (vale mesmo sem internet).
 // local = onde a pessoa estava (script 60); vazio se ela desligou ou negou o GPS. O local da
 // fazenda já vem nos dados (operação fazenda_local) e não precisa de outro.
-export async function lancar(fazenda, operacao, dados, resumo) {
+// extra: campos a mais no item (ex.: { audio: Blob } no recado de voz).
+export async function lancar(fazenda, operacao, dados, resumo, extra = {}) {
   const s = sessao();
   if (!s) throw new Error("Entre com o seu login.");
   const local = operacao === "fazenda_local" ? null : await localDoLancamento();
@@ -32,6 +48,7 @@ export async function lancar(fazenda, operacao, dados, resumo) {
     criada_em: new Date().toISOString(),
     situacao: "pendente",
     erro: null,
+    ...extra,
   };
   await enfileirar(item);
   return item;
@@ -63,7 +80,7 @@ async function executar(fazenda) {
   const pendentes = (await lerFila()).filter((i) => i.situacao === "pendente" && i.usuario === s.usuario.id);
   for (const item of pendentes) {
     try {
-      const r = await chamar("executar_app", {
+      const r = item.operacao === "recado_voz" ? await enviarRecado(item) : await chamar("executar_app", {
         p_codigo: item.codigo,
         p_fazenda_id: item.fazenda,
         p_operacao: item.operacao,

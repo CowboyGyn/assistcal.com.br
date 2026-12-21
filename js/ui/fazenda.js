@@ -272,6 +272,7 @@ let baixando = null; // fazenda que está sendo baixada agora (não baixa a mesm
 
 async function carregarRebanho(fazenda) {
   $("fazendaSync").hidden = !fazenda;
+  $("fazendaVoz").hidden = !fazenda;
   $("formLeite").hidden = !fazenda;
   $("formEvento").hidden = !fazenda;
   $("formSanidade").hidden = !fazenda;
@@ -327,13 +328,15 @@ async function atualizarRebanho(fazenda) {
 // Desenha tudo a partir das cópias do aparelho (não precisa de internet).
 async function desenharTudo(fazenda) {
   const lerCopia = (f, assunto) => ler(f, assunto).catch(() => undefined);
-  const [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos, fluxo] = await Promise.all([
+  const [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos, fluxo, recados] = await Promise.all([
     lerCopia(fazenda, "rebanho"), lerCopia(fazenda, "despesas"), lerCopia(GERAL, "plano"), lerCopia(fazenda, "cadastros"),
     lerCopia(fazenda, "gerencial"), lerCopia(fazenda, "novidades"), lerCopia(fazenda, "historico"), lerCopia(fazenda, "manejo"),
-    lerCopia(fazenda, "gastos"), lerCopia(fazenda, "fluxo"),
+    lerCopia(fazenda, "gastos"), lerCopia(fazenda, "fluxo"), lerCopia(fazenda, "recados"),
   ]);
   if (fazendaDoRebanho !== fazenda) return; // trocou de fazenda no meio
   await desenharFila();
+  copiaRecados = recados || null;
+  await desenharRecados();
   desenharNovidades(novidades?.valor || []);
   copiaHistorico = historico || null;
   desenharRebanho(rebanho);
@@ -351,6 +354,173 @@ async function desenharTudo(fazenda) {
   desenharGastos();
   desenharFluxo(fluxo);
 }
+
+// ---------- Recado de voz (etapa F3, script 63): gravar agora, a IA entende depois ----------
+const TIPOS_GRAVACAO = ["audio/mp4", "audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/webm"];
+const MAX_GRAVACAO_S = 120;
+const SITUACAO_RECADO = {
+  esperando: "🕐 Na fila da IA", lendo: "🎧 A IA está ouvindo", entendido: "✅ Entendi", erro: "❌ Não deu certo",
+};
+const minSeg = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+let copiaRecados = null;
+let gravador = null;
+let gravado = null; // { blob, tipo, duracao_s }
+let relogioVoz = null;
+
+function erroVoz(texto) {
+  $("erroVoz").textContent = texto;
+  $("erroVoz").hidden = !texto;
+}
+
+function limparGravacao() {
+  if ($("vozAudio").src) URL.revokeObjectURL($("vozAudio").src);
+  $("vozAudio").removeAttribute("src");
+  gravado = null;
+  $("vozPrevia").hidden = true;
+  $("vozSituacao").hidden = true;
+  $("btnGravar").hidden = false;
+}
+
+async function comecarGravar() {
+  erroVoz("");
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    erroVoz("Este navegador não grava áudio. Use o Chrome, o Opera ou o Edge atualizados.");
+    return;
+  }
+  let fluxo;
+  try {
+    fluxo = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    erroVoz("Não consegui usar o microfone. Libere o microfone para este site nas configurações do navegador.");
+    return;
+  }
+  const tipo = TIPOS_GRAVACAO.find((t) => MediaRecorder.isTypeSupported(t)) || "";
+  const pedacos = [];
+  const inicio = Date.now();
+  gravador = new MediaRecorder(fluxo, tipo ? { mimeType: tipo } : undefined);
+  gravador.ondataavailable = (e) => e.data.size && pedacos.push(e.data);
+  gravador.onstop = () => {
+    clearInterval(relogioVoz);
+    fluxo.getTracks().forEach((f) => f.stop()); // desliga o microfone
+    const tipoFinal = gravador.mimeType || tipo || "audio/webm";
+    gravado = { blob: new Blob(pedacos, { type: tipoFinal }), tipo: tipoFinal, duracao_s: Math.round((Date.now() - inicio) / 1000) };
+    gravador = null;
+    const botao = $("btnGravar");
+    botao.textContent = "🎙️ Gravar";
+    botao.classList.remove("gravando");
+    if (gravado.duracao_s < 1 || !gravado.blob.size) {
+      limparGravacao();
+      erroVoz("A gravação ficou vazia. Toque em Gravar, fale e depois toque em Parar.");
+      return;
+    }
+    botao.hidden = true;
+    $("vozAudio").src = URL.createObjectURL(gravado.blob);
+    $("vozSituacao").textContent = `🎙️ Gravado: ${minSeg(gravado.duracao_s)}. Ouça e envie (ou apague e grave de novo).`;
+    $("vozPrevia").hidden = false;
+  };
+  gravador.start();
+  const botao = $("btnGravar");
+  botao.textContent = "⏹️ Parar";
+  botao.classList.add("gravando");
+  const mostrarTempo = () => {
+    const s = (Date.now() - inicio) / 1000;
+    $("vozSituacao").textContent = `⏺️ Gravando... ${minSeg(s)} (máximo ${minSeg(MAX_GRAVACAO_S)})`;
+    if (s >= MAX_GRAVACAO_S && gravador?.state === "recording") gravador.stop();
+  };
+  $("vozSituacao").hidden = false;
+  mostrarTempo();
+  relogioVoz = setInterval(mostrarTempo, 500);
+}
+
+$("btnGravar").addEventListener("click", () => {
+  if (gravador?.state === "recording") gravador.stop();
+  else comecarGravar();
+});
+$("btnVozApagar").addEventListener("click", limparGravacao);
+
+$("btnVozEnviar").addEventListener("click", async () => {
+  const fazenda = fazendaDoRebanho;
+  if (!gravado || fazenda == null) return;
+  const botao = $("btnVozEnviar");
+  botao.disabled = true;
+  try {
+    await lancar(fazenda, "recado_voz", { tipo: gravado.tipo, duracao_s: gravado.duracao_s },
+                 `🎤 Recado de voz (${minSeg(gravado.duracao_s)})`, { audio: gravado.blob });
+    limparGravacao();
+    await desenharFila();
+    await desenharRecados();
+    atualizarRebanho(fazenda); // sobe agora, se houver internet
+  } catch (falha) {
+    erroVoz(falha.message);
+  } finally {
+    botao.disabled = false;
+  }
+});
+
+// Lista: os que esperam internet (fila do aparelho) + os do banco (na fila da IA, entendidos, com erro).
+async function desenharRecados() {
+  const fila = (await minhaFila()).filter((i) => i.fazenda === fazendaDoRebanho);
+  const subindo = fila.filter((i) => i.operacao === "recado_voz" && i.situacao === "pendente");
+  // decisão (lançar/descartar) já tomada e ainda na fila: não mostra os botões de novo
+  const decididos = new Set(fila.filter((i) => i.operacao === "recado_decidir").map((i) => i.dados.codigo));
+  const lista = copiaRecados?.valor || [];
+  const linhas = [
+    ...subindo.map((i) => `<div class="animal"><strong>⏳ ${escapar(i.resumo)}</strong>
+      <span class="animal-cat">gravado em ${quando(i.criada_em)}: esperando internet para subir</span></div>`),
+    ...lista.map((r) => {
+      const cabeca = `<strong>${SITUACAO_RECADO[r.situacao] || r.situacao}</strong>
+        <span class="animal-cat">gravado em ${quando(r.gravado_em || r.enviado_em)}${r.duracao_s ? ` · ${minSeg(r.duracao_s)}` : ""}</span>`;
+      const ouviu = r.texto ? `<p class="voz-texto">🎤 “${escapar(r.texto)}”</p>` : "";
+      const erro = r.erro ? `<p class="animal-alerta">${escapar(r.erro)}</p>` : "";
+      const ocupada = r.situacao === "esperando" && r.aviso
+        ? `<p class="login-texto">⏳ A IA está ocupada agora; eu tento de novo sozinho (pode levar algumas horas).</p>` : "";
+      if (decididos.has(r.codigo)) {
+        return `<div class="animal">${cabeca}${ouviu}<p class="login-texto">⏳ Decisão esperando subir.</p></div>`;
+      }
+      let corpo = "";
+      let botoes = "";
+      if (r.situacao === "entendido") {
+        const itens = r.proposta?.itens || [];
+        corpo = itens.map((it) => `<div class="voz-item"><p class="voz-linha">${escapar(it.linha)}</p>
+          ${it.erros.map((e) => `<p class="animal-alerta">❌ ${escapar(e)}</p>`).join("")}
+          ${it.avisos.map((a) => `<p class="login-texto">⚠️ ${escapar(a)}</p>`).join("")}</div>`).join("");
+        botoes = (r.proposta?.pode
+          ? `<button type="button" class="primario" data-recado-lancar="${r.codigo}">✅ Está certo: lançar</button>`
+          : `<p class="animal-alerta">Com erro não dá para lançar: grave de novo, corrigindo.</p>`)
+          + `<button type="button" class="link" data-recado-descartar="${r.codigo}">Descartar</button>`;
+      } else if (r.situacao === "erro") {
+        botoes = `<button type="button" class="link" data-recado-descartar="${r.codigo}">Descartar (já vi)</button>`;
+      }
+      return `<div class="animal">${cabeca}${ouviu}${erro}${ocupada}${corpo}${botoes}</div>`;
+    }),
+  ];
+  const situacao = copiaRecados?.em && lista.length ? `<p class="login-texto">Situação de ${quando(copiaRecados.em)}: sincronize para ver as novidades.</p>` : "";
+  $("vozLista").innerHTML = linhas.length ? situacao + linhas.join("") : "";
+}
+
+$("vozLista").addEventListener("click", async (e) => {
+  const lancarCod = e.target.dataset.recadoLancar;
+  const descartarCod = e.target.dataset.recadoDescartar;
+  const fazenda = fazendaDoRebanho;
+  if ((!lancarCod && !descartarCod) || fazenda == null) return;
+  e.target.disabled = true;
+  try {
+    if (lancarCod) {
+      const r = (copiaRecados?.valor || []).find((x) => x.codigo === lancarCod);
+      if (!r?.proposta?.pode) return;
+      for (const it of r.proposta.itens) await lancar(fazenda, it.operacao, it.dados, it.resumo);
+      await lancar(fazenda, "recado_decidir", { codigo: lancarCod, decisao: "usado" }, "🎤 Recado de voz lançado");
+    } else {
+      if (!confirm("Descartar este recado? Nada dele será lançado.")) return;
+      await lancar(fazenda, "recado_decidir", { codigo: descartarCod, decisao: "descartado" }, "🗑️ Recado de voz descartado");
+    }
+    await desenharFila();
+    await desenharRecados();
+    atualizarRebanho(fazenda);
+  } finally {
+    e.target.disabled = false;
+  }
+});
 
 // ---------- Local da fazenda (etapa F1, script 60) ----------
 const MAX_PRECISAO = 200; // a mesma regra do banco (app_fazenda_local)
@@ -1158,6 +1328,9 @@ function mostrarResultado(r) {
   const linhas = [
     ...r.enviados.map(({ item, resposta }) => {
       const alertas = (resposta.alertas || []).flat().filter(Boolean);
+      if (item.operacao === "recado_voz") {
+        return `<p class="aviso ok">📤 Enviado: ${escapar(item.resumo)}. A IA vai entender e ele aparece no quadro 🎤 Recado de voz.</p>`;
+      }
       const numero = item.operacao === "despesa_nova" && resposta.despesa_id ? ` → despesa nº ${resposta.despesa_id}` : "";
       return `<p class="aviso ok">✅ Gravado: ${escapar(item.resumo)}${numero}${alertas.map((a) => `<br>⚠️ ${escapar(a)}`).join("")}</p>`;
     }),

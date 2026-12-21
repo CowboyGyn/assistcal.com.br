@@ -203,3 +203,34 @@ export async function chamar(funcao, parametros = {}) {
   const token = await tokenValido();
   return pedir(`/rest/v1/rpc/${funcao}`, { metodo: "POST", corpo: parametros, token });
 }
+
+// Sobe um arquivo para o Storage do Supabase (ex.: o áudio de um recado, etapa F3).
+// Se o mesmo caminho já subiu antes (a resposta se perdeu), vale como subido.
+export async function subirArquivo(pasta, caminho, arquivo, tipo) {
+  const token = await tokenValido();
+  const controle = new AbortController();
+  const relogio = setTimeout(() => controle.abort(), 120000); // áudio pode demorar com internet fraca
+  let r;
+  try {
+    r = await fetch(`${SUPABASE_URL}/storage/v1/object/${pasta}/${caminho}`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_CHAVE, Authorization: `Bearer ${token}`, "Content-Type": tipo },
+      body: arquivo,
+      signal: controle.signal,
+    });
+  } catch {
+    throw new ErroFazenda("Sem internet (ou o servidor não respondeu). Tente de novo.", { semInternet: true });
+  } finally {
+    clearTimeout(relogio);
+  }
+  if (r.ok) return;
+  const texto = await r.text();
+  if (/duplicate|already exists/i.test(texto)) return; // já estava lá
+  let dados = null;
+  try {
+    dados = JSON.parse(texto);
+  } catch {
+    dados = { message: texto };
+  }
+  throw new ErroFazenda(fraseDoErro(r.status, dados), { sessaoVencida: r.status === 401 });
+}

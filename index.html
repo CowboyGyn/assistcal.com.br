@@ -1096,6 +1096,20 @@
           <div id="syncNovidades"></div>
           <div id="syncFila" class="rebanho-lista"></div>
         </div>
+        <div id="fazendaVoz" class="cartao" hidden>
+          <strong>🎤 Recado de voz</strong>
+          <p class="login-texto">Fale o lançamento: leite, parto, cobertura, diagnóstico, secagem, saída ou despesa sem nota.
+            Grava mesmo sem internet; a IA entende depois e você confere antes de lançar.</p>
+          <button type="button" id="btnGravar" class="primario">🎙️ Gravar</button>
+          <p id="vozSituacao" class="login-texto" hidden></p>
+          <div id="vozPrevia" class="voz-previa" hidden>
+            <audio id="vozAudio" controls></audio>
+            <button type="button" id="btnVozEnviar" class="primario">📤 Enviar este recado</button>
+            <button type="button" id="btnVozApagar" class="link">Apagar e gravar de novo</button>
+          </div>
+          <p id="erroVoz" class="erro" role="alert" hidden></p>
+          <div id="vozLista" class="rebanho-lista"></div>
+        </div>
         <form id="formLeite" class="cartao" novalidate hidden>
           <strong>🥛 Lançar leite</strong>
           <label class="campo">

@@ -804,3 +804,12 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 .san-botoes .link, #fazendaPainel .san-botoes .link { margin: 0; display: inline; }
 .san-lista { display: grid; gap: 6px; max-height: 260px; overflow-y: auto; }
 .san-quartos { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+
+/* Recado de voz (F3) */
+#fazendaVoz { display: grid; gap: 10px; }
+.voz-previa { display: grid; gap: 8px; }
+.voz-previa audio { width: 100%; }
+.gravando { background: #b3261e !important; border-color: #b3261e !important; }
+.voz-texto { font-style: italic; margin: 4px 0; }
+.voz-linha { white-space: pre-line; margin: 4px 0; }
+.voz-item + .voz-item { border-top: 1px dashed var(--borda, #444); padding-top: 4px; }

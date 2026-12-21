@@ -115,6 +115,20 @@ export async function baixarGerencial(fazenda) {
 }
 
 // Tudo de uma vez. Um assunto que falha não impede os outros; devolve os erros (vazio = tudo certo).
+// Recados de voz da pessoa (script 63): os que ainda não foram lançados nem descartados.
+export async function baixarRecados(fazenda) {
+  const eu = sessao()?.usuario.id;
+  const recados = await consultar("recados_app", {
+    select: "codigo,situacao,texto,proposta,erro,aviso,duracao_s,gravado_em,enviado_em,lido_em",
+    fazenda_id: `eq.${fazenda}`,
+    perfil_id: `eq.${eu}`,
+    situacao: "in.(esperando,lendo,entendido,erro)",
+    order: "enviado_em.desc",
+  });
+  await guardar(fazenda, "recados", recados);
+  return recados;
+}
+
 export async function baixarTudo(fazenda) {
   const resultados = await Promise.allSettled([
     baixarRebanho(fazenda),
@@ -125,6 +139,7 @@ export async function baixarTudo(fazenda) {
     baixarGerencial(fazenda),
     baixarGastos(fazenda),
     baixarFluxo(fazenda),
+    baixarRecados(fazenda),
   ]);
   return resultados.filter((r) => r.status === "rejected").map((r) => r.reason);
 }
