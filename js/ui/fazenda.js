@@ -1,6 +1,7 @@
 // Minha Fazenda (etapa A): login pelo Supabase, nome da pessoa e escolha da fazenda.
 // A lista de fazendas e a escolhida ficam guardadas no aparelho (abre sem internet).
 import { $, escapar } from "./comum.js";
+import { umDeCadaVez } from "../fazenda/trava.js";
 import { entrar, sair, sessao, consultar, chamar, trocarSenha, pedirLinkSenha, voltaDoLink, ErroFazenda } from "../fazenda/api.js";
 import { TERMOS_FAZENDA_VERSAO } from "../config.js";
 import { ler, apagarTudo, lerFila } from "../fazenda/local.js";
@@ -970,13 +971,13 @@ listaDespesas.addEventListener("submit", async (e) => {
 });
 
 // Aprovar/rejeitar entra na fila (funciona sem internet) e sobe na hora se houver internet.
-async function decidir(operacao, dados, resumo) {
+const decidir = umDeCadaVez(async (operacao, dados, resumo) => {
   const fazenda = fazendaDoRebanho;
   await lancar(fazenda, operacao, dados, resumo);
   despesaAberta = null;
   await desenharTudo(fazenda);
   if (navigator.onLine) await atualizarRebanho(fazenda);
-}
+});
 
 // ---------- Lançar despesa sem nota (script 54: operação despesa_nova) ----------
 // Sempre entra PENDENTE; o total é a soma dos itens (o banco soma de novo e confere).
@@ -1064,7 +1065,7 @@ formDespesa.addEventListener("input", (e) => {
   if (e.target.name === "valor") somarDespesa();
 });
 
-formDespesa.addEventListener("submit", async (e) => {
+formDespesa.addEventListener("submit", umDeCadaVez(async (e) => {
   e.preventDefault();
   const erro = $("erroDespesa");
   const ok = $("okDespesa");
@@ -1118,7 +1119,7 @@ formDespesa.addEventListener("submit", async (e) => {
     await atualizarRebanho(fazendaDoRebanho);
     ok.hidden = true; // o resultado aparece no quadro 🔄 Sincronização
   }
-});
+}));
 
 // Carência (script 52) que ainda vale HOJE (a cópia pode ser de dias atrás: confere a data aqui).
 let carenciasHoje = new Map(); // animal_id -> {leite, carne, produtos}
@@ -1337,7 +1338,7 @@ function mostrarResultado(r) {
         return `<p class="aviso ok">📤 Enviado: ${escapar(item.resumo)}. A IA vai entender e ele aparece no quadro 🎤 Recado de voz.</p>`;
       }
       const numero = item.operacao === "despesa_nova" && resposta.despesa_id ? ` → despesa nº ${resposta.despesa_id}` : "";
-      return `<p class="aviso ok">✅ Gravado: ${escapar(item.resumo)}${numero}${alertas.map((a) => `<br>⚠️ ${escapar(a)}`).join("")}</p>`;
+      return `<p class="aviso ok">✅ Gravado: ${escapar(item.resumo)}${numero}${alertas.map((a) => `<br>${/^\p{Extended_Pictographic}/u.test(a) ? "" : "⚠️ "}${escapar(a)}`).join("")}</p>`;
     }),
     ...r.recusados.map(({ item, erro }) => `<p class="aviso atencao">❌ ${escapar(item.resumo)}: ${escapar(erro)}</p>`),
   ];
@@ -1416,7 +1417,7 @@ function preencherVacas(copia) {
   formLeite.elements.data.max = hojeIso();
 }
 
-formLeite.addEventListener("submit", async (e) => {
+formLeite.addEventListener("submit", umDeCadaVez(async (e) => {
   e.preventDefault();
   const erro = $("erroLeite");
   const ok = $("okLeite");
@@ -1454,7 +1455,7 @@ formLeite.addEventListener("submit", async (e) => {
     await atualizarRebanho(fazendaDoRebanho);
     ok.hidden = true; // o resultado aparece no quadro 🔄 Sincronização
   }
-});
+}));
 
 // ---------- Controle leiteiro (histórico do script 55 + o que está na fila) ----------
 // Tudo calculado no aparelho: funciona sem internet. Pesagens ainda na fila aparecem com ⏳.
@@ -1614,7 +1615,7 @@ function criaDoForm(f, n) {
 }
 const NOME_SITUACAO_CRIA = { viva: "viva", natimorta: "natimorta", morreu_48h: "morreu em 48 h" };
 
-formEvento.addEventListener("submit", async (e) => {
+formEvento.addEventListener("submit", umDeCadaVez(async (e) => {
   e.preventDefault();
   const f = formEvento.elements;
   const erro = $("erroEvento");
@@ -1686,7 +1687,7 @@ formEvento.addEventListener("submit", async (e) => {
     await atualizarRebanho(fazendaDoRebanho);
     ok.hidden = true; // o resultado aparece no quadro 🔄 Sincronização
   }
-});
+}));
 
 // ---------- Sanidade: aplicação, doença, exame, procedimento (vários animais de uma vez) ----------
 // lancar_sanidade (script 52) pelo executar_app, operação 'sanidade'. Tudo ou nada: um animal
@@ -1813,7 +1814,7 @@ function dadosAplicacao(f) {
   return [dados, "", p.nome];
 }
 
-formSanidade.addEventListener("submit", async (e) => {
+formSanidade.addEventListener("submit", umDeCadaVez(async (e) => {
   e.preventDefault();
   const f = formSanidade.elements;
   const erro = $("erroSanidade");
@@ -1889,7 +1890,7 @@ formSanidade.addEventListener("submit", async (e) => {
     await atualizarRebanho(fazendaDoRebanho);
     ok.hidden = true; // o resultado aparece no quadro 🔄 Sincronização
   }
-});
+}));
 
 // ---------- Senha ----------
 

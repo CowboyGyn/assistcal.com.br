@@ -1,18 +1,24 @@
-// Minha Fazenda: pastos e piquetes (etapa F4d2, scripts 65 a 68).
+// Minha Fazenda: pastos e piquetes (etapas F4d2 e F4d3, scripts 65 a 68).
 // - 🌱 Pastos: mapa simples dos contornos (sem satélite, funciona sem internet), colorido pela
 //   situação; lista dos piquetes; cadastro/correção do piquete, com a área digitada ou medida
 //   ANDANDO A CERCA com o GPS.
 // - 🐮 Lotes de manejo: lotes com os animais, UA e onde estão; criar, corrigir, inativar e
 //   mover animais entre lotes.
+// - Pastejo (F4d3): entrada do lote no piquete, saída, medir a altura do capim, histórico do
+//   piquete (completar a altura de saída, anular o mais recente do lote). A prévia mostra a
+//   lotação e os avisos na hora; o banco confere de novo e devolve os alertas.
 // Tudo entra na fila (sincronizar.lancar) e sobe pelo executar_app: funciona sem internet.
 // O que ainda está na fila aparece com ⏳ (piquete/lote novo só pode ser usado depois de subir).
 import { $, escapar, numero } from "./comum.js";
+import { umDeCadaVez } from "../fazenda/trava.js";
 import { lancar } from "../fazenda/sincronizar.js";
 import { lerFila } from "../fazenda/local.js";
 import { sessao } from "../fazenda/api.js";
 import { areaHa, distanciaM, projetar, centro } from "../fazenda/geo.js";
 
-const OPERACOES = new Set(["piquete_salvar", "piquete_inativar", "lote_salvar", "lote_inativar", "lote_mover"]);
+const OPERACOES = new Set(["piquete_salvar", "piquete_inativar", "lote_salvar", "lote_inativar", "lote_mover",
+  "pastejo_entrada", "pastejo_saida", "pastejo_anular", "altura_medir"]);
+const PASTEJO = new Set(["pastejo_entrada", "pastejo_saida", "pastejo_anular", "altura_medir"]);
 const GRUPO = { panicum: "Panicum (colonião)", brachiaria: "Braquiária", cynodon: "Cynodon (tifton, estrela)", pennisetum: "Capim-elefante", outro: "Outro" };
 const ESTADO = {
   ocupado: "🐄 ocupado",
@@ -40,6 +46,18 @@ const piquete = (id) => copia?.piquetes.find((p) => p.id === id);
 const forrageira = (codigo) => copia?.forrageiras.find((f) => f.codigo === codigo);
 const situacao = (id) => copia?.situacao.find((s) => s.piquete_id === id);
 const adubacao = (id) => copia?.adubacao.find((a) => a.piquete_id === id);
+const lote = (id) => copia?.lotes.find((l) => l.id === id);
+const pastejo = (id) => copia?.pastejos.find((x) => x.id === id);
+const abertosDo = (piqueteId) => (copia?.pastejos || []).filter((x) => x.piquete_id === piqueteId && !x.saida);
+const diasEntre = (de, ate) => Math.round((Date.parse(ate) - Date.parse(de)) / 86400000);
+// lançamentos de pastejo na fila que mexem neste piquete
+const esperaPastejo = (piqueteId) => pendentes.filter((i) => PASTEJO.has(i.operacao) &&
+  (i.dados.piquete_id === piqueteId || pastejo(i.dados.pastejo_id)?.piquete_id === piqueteId));
+// pastejo com saída/anulação ainda na fila: não oferece o botão de novo
+const pastejoNaFila = (id) => pendentes.some((i) => (i.operacao === "pastejo_saida" || i.operacao === "pastejo_anular") && i.dados.pastejo_id === id);
+// o mais recente do lote (só ele pode ser anulado)
+const maisRecenteDoLote = (loteId) => (copia?.pastejos || []).find((x) => x.lote_id === loteId);
+const historicoAberto = new Set(); // piquetes com o 📜 aberto
 
 export function ligarPastos(opcoes) {
   ctx = opcoes;
@@ -161,6 +179,9 @@ function desenharLista() {
     const a = adubacao(p.id);
     const est = estado(p.id);
     const espera = pendentes.filter((i) => i.dados.id === p.id && i.operacao.startsWith("piquete_"));
+    const esperaP = esperaPastejo(p.id);
+    const saidas = abertosDo(p.id).filter((x) => !pastejoNaFila(x.id));
+    const hist = (copia.pastejos || []).filter((x) => x.piquete_id === p.id);
     let agora;
     if (est === "ocupado") {
       agora = `🐄 <b>${escapar(s.lotes_no_piquete)}</b> há ${s.dias_ocupado} dia(s) (desde ${dataBr(s.ocupado_desde)}) · lotação ${n(s.lotacao_instantanea, 2)} UA/ha`;
@@ -180,7 +201,13 @@ function desenharLista() {
         <span class="animal-cat">${f ? escapar(f.nome) : "capim não informado"} · ${n(p.area_ha, 2)} ha${p.area_gps_ha != null ? " (GPS)" : ""}${metas}</span>
         <p class="pastos-agora pq-txt-${est}">${agora}</p>
         ${solo ? `<p class="animal-cat">${solo}</p>` : ""}
-        ${espera.length ? `<p class="animal-cat">⏳ ${espera.map((i) => escapar(i.resumo)).join("; ")}</p>` : ""}
+        ${espera.length || esperaP.length ? `<p class="animal-cat">⏳ ${[...espera, ...esperaP].map((i) => escapar(i.resumo)).join("; ")}</p>` : ""}
+        ${pode ? `<div class="san-botoes">
+          <button type="button" class="link" data-pastejo-entrada="${p.id}">🐄 Entrada de lote</button>
+          ${saidas.length ? `<button type="button" class="link" data-pastejo-saida="${p.id}">🚪 Saída</button>` : ""}
+          <button type="button" class="link" data-pastejo-altura="${p.id}">📏 Medir altura</button></div>` : ""}
+        ${hist.length ? `<button type="button" class="link" data-pastejo-historico="${p.id}">📜 Pastejos (${hist.length}) ${historicoAberto.has(p.id) ? "▲" : "▼"}</button>` : ""}
+        ${historicoAberto.has(p.id) ? desenharHistorico(p, hist) : ""}
         ${pode && !espera.length ? `<div class="san-botoes">
           <button type="button" class="link" data-piquete-corrigir="${p.id}">Corrigir</button>
           <button type="button" class="link" data-piquete-inativar="${p.id}">Inativar</button></div>` : ""}
@@ -204,6 +231,17 @@ $("pastosMapa").addEventListener("click", (e) => {
 });
 
 $("pastosLista").addEventListener("click", async (e) => {
+  const d = e.target.dataset || {};
+  if (d.pastejoEntrada) abrirPastejo("entrada", { piquete: Number(d.pastejoEntrada) });
+  if (d.pastejoSaida) abrirPastejo("saida", { piquete: Number(d.pastejoSaida) });
+  if (d.pastejoAltura) abrirPastejo("altura", { piquete: Number(d.pastejoAltura) });
+  if (d.pastejoCompletar) abrirPastejo("completar", { pastejo: Number(d.pastejoCompletar) });
+  if (d.pastejoHistorico) {
+    const id = Number(d.pastejoHistorico);
+    if (historicoAberto.has(id)) historicoAberto.delete(id); else historicoAberto.add(id);
+    desenharLista();
+  }
+  if (d.pastejoAnular) await anularPastejo(Number(d.pastejoAnular));
   const corrigir = e.target.dataset?.piqueteCorrigir;
   const inativar = e.target.dataset?.piqueteInativar;
   if (corrigir) abrirPiquete(piquete(Number(corrigir)));
@@ -268,6 +306,7 @@ function mostrarMetas() {
 
 function abrirPiquete(p) {
   pararCerca();
+  formPastejo.hidden = true;
   formPiquete.reset();
   const f = formPiquete.elements;
   f.id.value = p?.id ?? "";
@@ -296,6 +335,7 @@ function abrirPiquete(p) {
 
 function fecharPiquete() {
   pararCerca();
+  formPastejo.hidden = true;
   formPiquete.hidden = true;
   $("btnNovoPiquete").hidden = !copia?.pode_lancar;
 }
@@ -430,7 +470,7 @@ $("btnApagarCerca").addEventListener("click", () => {
   desenharCerca();
 });
 
-formPiquete.addEventListener("submit", async (e) => {
+formPiquete.addEventListener("submit", umDeCadaVez(async (e) => {
   e.preventDefault();
   const erro = $("erroPiquete");
   const f = formPiquete.elements;
@@ -484,6 +524,225 @@ formPiquete.addEventListener("submit", async (e) => {
   precisoes = [];
   fecharPiquete();
   await depois("okPastos");
+}));
+
+// ---------- Pastejo (F4d3) ----------
+
+function desenharHistorico(p, hist) {
+  const pode = copia.pode_lancar;
+  return `<div class="pastejo-hist">${hist.slice(0, 10).map((x) => {
+    const l = lote(x.lote_id);
+    const dias = diasEntre(x.entrada, x.saida || copia.hoje);
+    const periodo = x.saida ? `${dataBr(x.entrada)} → ${dataBr(x.saida)} (${dias} dia(s))` : `desde ${dataBr(x.entrada)} (${dias} dia(s), ainda lá)`;
+    const alturas = [x.altura_entrada_cm != null ? `entrou ${n(x.altura_entrada_cm, 0)} cm` : "",
+      x.altura_saida_cm != null ? `saiu ${n(x.altura_saida_cm, 0)} cm` : x.saida ? "saída sem altura" : ""].filter(Boolean).join(", ");
+    const lot = Number(x.ua) / Number(p.area_ha);
+    const alertas = (x.alertas || []).map((t) => `<p class="animal-alerta">⚠️ ${escapar(t)}</p>`).join("");
+    const naFila = pastejoNaFila(x.id);
+    const botoes = pode && !naFila ? [
+      x.saida && x.altura_saida_cm == null ? `<button type="button" class="link" data-pastejo-completar="${x.id}">📏 Pôr a altura de saída</button>` : "",
+      maisRecenteDoLote(x.lote_id)?.id === x.id ? `<button type="button" class="link" data-pastejo-anular="${x.id}">Anular</button>` : "",
+    ].join("") : "";
+    return `<div><p><b>${escapar(l?.nome || `lote nº ${x.lote_id}`)}</b> · ${periodo}</p>
+      <p class="animal-cat">${x.animais} animal(is), ${n(x.ua, 2)} UA = ${n(lot, 2)} UA/ha${x.pesos_estimados ? ` (≈ ${x.pesos_estimados} peso(s) estimado(s))` : ""}${alturas ? ` · ${alturas}` : ""}${x.fechado_automatico ? " · fechado quando o lote foi para outro piquete" : ""}</p>
+      ${alertas}${naFila ? `<p class="animal-cat">⏳ mudança esperando subir</p>` : ""}${botoes ? `<div class="san-botoes">${botoes}</div>` : ""}</div>`;
+  }).join("")}</div>`;
+}
+
+const formPastejo = $("formPastejo");
+const TITULO_PASTEJO = {
+  entrada: "🐄 Entrada de lote no piquete",
+  saida: "🚪 Saída do lote",
+  completar: "📏 Altura de saída",
+  altura: "📏 Medir a altura do capim",
+};
+
+function abrirPastejo(tipo, { piquete: piqueteId = null, lote: loteId = null, pastejo: pastejoId = null } = {}) {
+  fecharPiquete();
+  formPastejo.reset();
+  const f = formPastejo.elements;
+  f.tipo.value = tipo;
+  $("tituloPastejo").textContent = TITULO_PASTEJO[tipo];
+  $("campoPastejoPiquete").hidden = !(tipo === "entrada" || tipo === "altura");
+  $("campoPastejoLote").hidden = tipo !== "entrada";
+  $("campoPastejoAberto").hidden = !(tipo === "saida" || tipo === "completar");
+  $("campoPastejoPontos").hidden = tipo !== "altura";
+  $("campoPastejoObs").hidden = tipo !== "entrada";
+  f.data.closest("label").hidden = tipo === "completar";
+  $("rotuloAltura").textContent = {
+    entrada: "Altura do capim na entrada (cm, opcional)",
+    saida: "Altura que ficou, o resíduo (cm, opcional)",
+    completar: "Altura que ficou, o resíduo (cm)",
+    altura: "Altura média do capim (cm)",
+  }[tipo];
+  f.piquete.innerHTML = copia.piquetes.map((p) => `<option value="${p.id}">${escapar(p.nome)}</option>`).join("");
+  if (piqueteId) f.piquete.value = String(piqueteId);
+  // lotes com animais (o banco recusa lote vazio)
+  const lotes = copia.lotes.filter((l) => l.animais || l.id === loteId);
+  f.lote.innerHTML = `<option value="">— escolha o lote —</option>` +
+    lotes.map((l) => `<option value="${l.id}">${escapar(l.nome)} (${l.animais || 0} animal(is))</option>`).join("");
+  if (loteId) f.lote.value = String(loteId);
+  // pastejos: abertos (saída) ou o escolhido (completar a altura)
+  const opcoes = tipo === "completar" ? [pastejo(pastejoId)]
+    : (copia.pastejos || []).filter((x) => !x.saida && !pastejoNaFila(x.id) && (!piqueteId || x.piquete_id === piqueteId));
+  f.pastejo.innerHTML = opcoes.map((x) =>
+    `<option value="${x.id}">${escapar(lote(x.lote_id)?.nome || `lote nº ${x.lote_id}`)} no ${escapar(piquete(x.piquete_id)?.nome || "?")} (desde ${dataBr(x.entrada)})</option>`).join("");
+  f.data.value = hojeIso();
+  f.data.max = hojeIso();
+  $("erroPastejo").hidden = true;
+  desenharPrevia();
+  formPastejo.hidden = false;
+  formPastejo.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function fecharPastejo() {
+  formPastejo.hidden = true;
+}
+
+// lote com entrada em piquete ainda na fila: a "foto" do aparelho está velha
+const loteComEntradaNaFila = (loteId) => pendentes.some((i) => i.operacao === "pastejo_entrada" && i.dados.lote_id === loteId);
+
+// Prévia: o que o banco vai dizer, calculado com a cópia do aparelho.
+function desenharPrevia() {
+  const f = formPastejo.elements;
+  const tipo = f.tipo.value;
+  const altura = numero(f.altura_cm.value);
+  const linhas = [];
+  const aviso = (t) => linhas.push(`<p class="animal-alerta">⚠️ ${t}</p>`);
+  const info = (t) => linhas.push(`<p class="animal-cat">${t}</p>`);
+  $("pastejoAnterior").hidden = true;
+  if (tipo === "entrada" || tipo === "altura") {
+    const p = piquete(Number(f.piquete.value));
+    const s = p && situacao(p.id);
+    if (p && s?.meta_entrada_cm != null) info(`Meta do ${escapar(p.nome)}: entrar com ${n(s.meta_entrada_cm, 0)} cm e tirar com ${n(s.meta_saida_cm, 0)} cm.`);
+    if (p && altura != null && !Number.isNaN(altura) && s?.meta_entrada_cm != null) {
+      const meta = Number(s.meta_entrada_cm);
+      if (altura < meta * 0.9) aviso(`${n(altura, 0)} cm: abaixo da meta de entrada. ${tipo === "entrada" ? "Entrar agora tira o capim antes da hora." : "Ainda não está pronto."}`);
+      else if (altura > meta * 1.2) aviso(`${n(altura, 0)} cm: passou do ponto (o capim fica fibroso e cai o valor nutritivo).`);
+      else if (tipo === "altura") linhas.push(`<p class="pastos-agora pq-txt-pronto">✅ Pronto para entrar.</p>`);
+    }
+    if (tipo === "entrada" && p) {
+      const l = lote(Number(f.lote.value));
+      const outros = abertosDo(p.id).filter((x) => x.lote_id !== l?.id);
+      if (outros.length) aviso(`Já tem lote neste piquete (${outros.map((x) => escapar(lote(x.lote_id)?.nome || "?")).join(", ")}).`);
+      if (s && !s.lotes_no_piquete && s.dias_descanso != null) {
+        const pouco = copia.aguas && s.descanso_dias && s.dias_descanso < s.descanso_dias * 0.8;
+        (pouco ? aviso : info)(`Descanso de ${s.dias_descanso} dia(s)${s.descanso_dias ? ` (sugerido nas águas: ${s.descanso_dias})` : ""}.`);
+      }
+      if (l) {
+        const ua = Number(l.ua_total || 0);
+        info(`${escapar(l.nome)}: ${l.animais} animal(is), ${n(ua, 2)} UA → lotação no piquete <b>${n(ua / Number(p.area_ha), 2)} UA/ha</b> (${n(p.area_ha, 2)} ha)${l.pesos_estimados ? ` · ≈ ${l.pesos_estimados} peso(s) estimado(s) pela categoria` : ""}.`);
+        if (loteComEntradaNaFila(l.id)) {
+          info("⏳ Este lote tem uma entrada esperando subir: o banco fecha o piquete anterior sozinho.");
+        } else if (l.pastejo_aberto && l.pastejo_aberto.piquete_id !== p.id) {
+          $("pastejoAnterior").hidden = false;
+          $("pastejoAnteriorTexto").textContent = `O lote ${l.nome} está no ${piquete(l.pastejo_aberto.piquete_id)?.nome || "?"} desde ${dataBr(l.pastejo_aberto.entrada)}: ele sai de lá na mesma data.`;
+        }
+      }
+    }
+  }
+  if (tipo === "saida" || tipo === "completar") {
+    const x = pastejo(Number(f.pastejo.value));
+    if (x) {
+      const s = situacao(x.piquete_id);
+      const ate = tipo === "completar" ? x.saida : f.data.value || hojeIso();
+      const dias = diasEntre(x.entrada, ate);
+      if (s?.meta_saida_cm != null) info(`Resíduo do ${escapar(piquete(x.piquete_id)?.nome || "?")}: ${n(s.meta_saida_cm, 0)} cm.`);
+      if (tipo === "saida") {
+        if (dias > 7) aviso(`${dias} dias no piquete: com mais de 7 já não é rotacionado (o capim rebrota e é comido de novo).`);
+        else if (dias > 3) aviso(`${dias} dias no piquete (o ideal é até 3).`);
+        else info(`${dias} dia(s) no piquete.`);
+      }
+      if (altura != null && !Number.isNaN(altura) && s?.meta_saida_cm != null) {
+        const meta = Number(s.meta_saida_cm);
+        if (altura < meta * 0.9) aviso(`${n(altura, 0)} cm: abaixo do resíduo, o capim foi rapado e demora a rebrotar.`);
+        else if (altura > meta * 1.3) aviso(`${n(altura, 0)} cm: acima do resíduo, sobrou capim.`);
+      }
+    }
+  }
+  $("pastejoPrevia").innerHTML = linhas.join("");
+}
+
+formPastejo.addEventListener("input", desenharPrevia);
+formPastejo.addEventListener("change", desenharPrevia);
+$("btnCancelarPastejo").addEventListener("click", fecharPastejo);
+
+formPastejo.addEventListener("submit", umDeCadaVez(async (e) => {
+  e.preventDefault();
+  const f = formPastejo.elements;
+  const tipo = f.tipo.value;
+  const altura = numero(f.altura_cm.value);
+  const data = f.data.value;
+  const alturaRuim = (v) => v != null && (Number.isNaN(v) || v <= 0 || v > 300);
+  let problema = "";
+  if (tipo !== "completar" && !data) problema = "Informe a data.";
+  else if (tipo !== "completar" && data > hojeIso()) problema = "A data não pode ser no futuro.";
+  else if (alturaRuim(altura)) problema = "Altura em cm, de 1 a 300.";
+  else if ((tipo === "altura" || tipo === "completar") && altura == null) problema = "Informe a altura (cm).";
+  const p = piquete(Number(f.piquete.value));
+  const l = lote(Number(f.lote.value));
+  const x = pastejo(Number(f.pastejo.value));
+  const alturaAnterior = numero(f.altura_anterior_cm.value);
+  const anteriorVisivel = !$("pastejoAnterior").hidden;
+  if (!problema && tipo === "entrada") {
+    if (!p) problema = "Escolha o piquete.";
+    else if (!l) problema = "Escolha o lote.";
+    else if (l.pastejo_aberto?.piquete_id === p.id && !loteComEntradaNaFila(l.id)) problema = `O lote ${l.nome} já está neste piquete.`;
+    else if (l.pastejo_aberto && data < l.pastejo_aberto.entrada) problema = `O lote ${l.nome} entrou no piquete atual em ${dataBr(l.pastejo_aberto.entrada)}: a data precisa ser depois.`;
+    else if (anteriorVisivel && alturaRuim(alturaAnterior)) problema = "Altura do piquete anterior em cm, de 1 a 300.";
+  }
+  if (!problema && tipo === "altura" && !p) problema = "Escolha o piquete.";
+  if (!problema && (tipo === "saida" || tipo === "completar")) {
+    if (!x) problema = "Escolha o lote que sai.";
+    else if (tipo === "saida" && data < x.entrada) problema = `A saída não pode ser antes da entrada (${dataBr(x.entrada)}).`;
+  }
+  const pontos = numero(f.pontos.value);
+  if (!problema && tipo === "altura" && pontos != null && (!Number.isInteger(pontos) || pontos < 1 || pontos > 500)) problema = "Pontos: um número inteiro.";
+  if (problema) {
+    $("erroPastejo").textContent = problema;
+    $("erroPastejo").hidden = false;
+    return;
+  }
+  const faz = ctx.fazenda();
+  const cm = altura != null ? ` (${n(altura, 0)} cm)` : "";
+  if (tipo === "entrada") {
+    // o lote estava noutro piquete e a pessoa disse a altura que ficou: a saída de lá vai antes
+    if (anteriorVisivel && alturaAnterior != null) {
+      const ant = piquete(l.pastejo_aberto.piquete_id);
+      await lancar(faz, "pastejo_saida", { pastejo_id: l.pastejo_aberto.pastejo_id, data, altura_cm: alturaAnterior },
+        `🚪 ${l.nome} sai do ${ant?.nome || "?"} em ${dataBr(data)} (${n(alturaAnterior, 0)} cm)`);
+    }
+    await lancar(faz, "pastejo_entrada",
+      { piquete_id: p.id, lote_id: l.id, data, altura_cm: altura, observacoes: f.observacoes.value.trim() || null },
+      `🐄 ${l.nome} entra no ${p.nome} em ${dataBr(data)}${cm}`);
+  } else if (tipo === "saida") {
+    await lancar(faz, "pastejo_saida", { pastejo_id: x.id, data, altura_cm: altura },
+      `🚪 ${lote(x.lote_id)?.nome || "Lote"} sai do ${piquete(x.piquete_id)?.nome || "?"} em ${dataBr(data)}${cm}`);
+  } else if (tipo === "completar") {
+    await lancar(faz, "pastejo_saida", { pastejo_id: x.id, altura_cm: altura },
+      `📏 Altura de saída do ${piquete(x.piquete_id)?.nome || "?"} (${dataBr(x.saida)}): ${n(altura, 0)} cm`);
+  } else {
+    await lancar(faz, "altura_medir", { piquete_id: p.id, data, altura_cm: altura, pontos },
+      `📏 ${p.nome}: ${n(altura, 0)} cm em ${dataBr(data)}`);
+  }
+  fecharPastejo();
+  await depois("okPastos");
+}));
+
+const anularPastejo = umDeCadaVez(async (id) => {
+  const x = pastejo(id);
+  const l = lote(x.lote_id);
+  const p = piquete(x.piquete_id);
+  const motivo = prompt(`Anular a entrada do ${l?.nome || "lote"} no ${p?.nome || "piquete"} em ${dataBr(x.entrada)}?` +
+    `\nSe ela fechou o piquete anterior do lote, ele volta a ficar aberto.\n\nMotivo:`);
+  if (motivo == null) return;
+  if (!motivo.trim()) {
+    alert("Diga o motivo.");
+    return;
+  }
+  await lancar(ctx.fazenda(), "pastejo_anular", { pastejo_id: id, motivo: motivo.trim() },
+    `↩️ Anular: ${l?.nome || "lote"} no ${p?.nome || "?"} (entrada ${dataBr(x.entrada)})`);
+  await depois("okPastos");
 });
 
 // ---------- 🐮 Lotes ----------
@@ -512,6 +771,7 @@ function desenharLotes() {
         <p class="pastos-agora">${onde ? `📍 No ${escapar(onde.nome)} desde ${dataBr(l.pastejo_aberto.entrada)}` : "📍 Sem piquete registrado"}</p>
         ${bichos.length ? `<p class="animal-cat">${bichos.join(", ")}</p>` : ""}
         ${pode ? `<div class="san-botoes">
+          ${l.animais ? `<button type="button" class="link" data-lote-pastejo="${l.id}">🌱 Levar ao piquete</button>` : ""}
           <button type="button" class="link" data-lote-mover="${l.id}">🔀 Pôr animais aqui</button>
           <button type="button" class="link" data-lote-corrigir="${l.id}">Corrigir</button>
           ${!l.animais ? `<button type="button" class="link" data-lote-inativar="${l.id}">Inativar</button>` : ""}</div>` : ""}
@@ -539,7 +799,7 @@ function abrirLote(l) {
 $("btnNovoLote").addEventListener("click", () => abrirLote(null));
 $("btnCancelarLote").addEventListener("click", () => (formLote.hidden = true));
 
-formLote.addEventListener("submit", async (e) => {
+formLote.addEventListener("submit", umDeCadaVez(async (e) => {
   e.preventDefault();
   const f = formLote.elements;
   const id = f.id.value ? Number(f.id.value) : null;
@@ -555,11 +815,12 @@ formLote.addEventListener("submit", async (e) => {
     `${id ? "✏️ Corrigir o lote" : "🐮 Novo lote:"} ${nome}`);
   formLote.hidden = true;
   await depois("okLotes");
-});
+}));
 
 $("lotesLista").addEventListener("click", async (e) => {
   const d = e.target.dataset || {};
   const lote = (id) => copia.lotes.find((l) => l.id === Number(id));
+  if (d.lotePastejo) abrirPastejo("entrada", { lote: Number(d.lotePastejo) });
   if (d.loteMover) abrirMover(Number(d.loteMover));
   if (d.loteCorrigir) abrirLote(lote(d.loteCorrigir));
   if (d.loteInativar) {
@@ -638,7 +899,7 @@ formMover.addEventListener("click", (e) => {
   $("moverContagem").textContent = `${marcados.size} marcado(s)`;
 });
 
-formMover.addEventListener("submit", async (e) => {
+formMover.addEventListener("submit", umDeCadaVez(async (e) => {
   e.preventDefault();
   const f = formMover.elements;
   const destino = f.lote.value === "sem" ? null : Number(f.lote.value);
@@ -659,7 +920,7 @@ formMover.addEventListener("submit", async (e) => {
   marcados.clear();
   fecharMover();
   await depois("okLotes");
-});
+}));
 
 // Depois de pôr na fila: avisa, redesenha (⏳) e sobe se houver internet.
 async function depois(idOk) {

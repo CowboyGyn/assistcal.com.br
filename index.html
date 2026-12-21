@@ -1411,6 +1411,27 @@
               <button type="button" id="btnCancelarPiquete" class="link">Cancelar</button>
             </div>
           </form>
+          <form id="formPastejo" class="pastos-form" novalidate hidden>
+            <strong id="tituloPastejo">Pastejo</strong>
+            <input name="tipo" type="hidden">
+            <label class="campo" id="campoPastejoPiquete"><span>Piquete</span><select name="piquete"></select></label>
+            <label class="campo" id="campoPastejoLote"><span>Lote que entra</span><select name="lote"></select></label>
+            <label class="campo" id="campoPastejoAberto"><span>Qual lote sai</span><select name="pastejo"></select></label>
+            <label class="campo"><span>Data</span><input name="data" type="date"></label>
+            <label class="campo"><span id="rotuloAltura">Altura do capim (cm)</span><input name="altura_cm" type="text" inputmode="decimal" autocomplete="off" placeholder="opcional"></label>
+            <div id="pastejoAnterior" class="pastos-gps" hidden>
+              <p id="pastejoAnteriorTexto" class="animal-cat"></p>
+              <label class="campo"><span>Altura que ficou no piquete de onde o lote saiu (cm)</span><input name="altura_anterior_cm" type="text" inputmode="decimal" autocomplete="off" placeholder="opcional"></label>
+            </div>
+            <label class="campo" id="campoPastejoPontos"><span>Quantos pontos você mediu (opcional)</span><input name="pontos" type="text" inputmode="numeric" autocomplete="off"></label>
+            <label class="campo" id="campoPastejoObs"><span>Observações (opcional)</span><input name="observacoes" type="text" maxlength="300"></label>
+            <div id="pastejoPrevia"></div>
+            <p id="erroPastejo" class="erro" role="alert" hidden></p>
+            <div class="san-botoes">
+              <button type="submit" class="primario" id="btnSalvarPastejo">Salvar</button>
+              <button type="button" id="btnCancelarPastejo" class="link">Cancelar</button>
+            </div>
+          </form>
           <p id="okPastos" class="aviso ok" hidden></p>
         </div>
         <div id="fazendaLotes" class="cartao" hidden>
