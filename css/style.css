@@ -813,3 +813,33 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 .voz-texto { font-style: italic; margin: 4px 0; }
 .voz-linha { white-space: pre-line; margin: 4px 0; }
 .voz-item + .voz-item { border-top: 1px dashed var(--borda, #444); padding-top: 4px; }
+
+/* Pastos e lotes (F4d2) */
+#fazendaPastos, #fazendaLotes { display: grid; gap: 10px; }
+.pastos-mapa { border: 1px solid var(--borda); border-radius: 10px; background: var(--fundo); overflow: hidden; }
+.pastos-mapa svg { display: block; width: 100%; height: auto; }
+.pastos-mapa.pequeno { max-width: 340px; }
+.pastos-mapa.pequeno:empty { display: none; }
+.pq { stroke: var(--texto); stroke-width: 1; fill-opacity: 0.6; cursor: pointer; }
+.pq-ocupado { fill: #d9534f; background: #d9534f; }
+.pq-pronto { fill: var(--verde-vivo); background: var(--verde-vivo); }
+.pq-descanso { fill: #e8c547; background: #e8c547; }
+.pq-sem { fill: #9aa5a0; background: #9aa5a0; }
+.pq-pendente { fill: none; stroke-dasharray: 4 3; }
+.pq-linha { fill: none; stroke: var(--verde-vivo); stroke-width: 2; }
+.pq-voce { fill: #2a78d6; stroke: #fff; stroke-width: 2; }
+.pq-nome { font-size: 10px; fill: var(--texto); text-anchor: middle; dominant-baseline: middle; pointer-events: none;
+  paint-order: stroke; stroke: var(--superficie); stroke-width: 3px; }
+.pastos-legenda { display: flex; flex-wrap: wrap; gap: 10px; padding: 6px 8px; font-size: 0.78rem; color: var(--texto-suave); }
+.pastos-legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.pastos-agora { margin: 4px 0; }
+.pq-txt-ocupado { color: #b3261e; }
+.pq-txt-pronto { color: var(--verde); font-weight: 600; }
+.pastos-form { display: grid; gap: 10px; padding-top: 10px; border-top: 1px dashed var(--borda); }
+.pastos-form [hidden] { display: none !important; }
+.pastos-gps { display: grid; gap: 8px; padding: 8px; border-radius: 8px; border: 1px solid var(--borda); }
+.pastos-mais summary { cursor: pointer; color: var(--texto-suave); }
+.pastos-mais[open] { display: grid; gap: 10px; }
+#formMover .marcar { display: flex; align-items: center; gap: 8px; justify-content: flex-start; }
+#formMover .marcar input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; flex: none; }
+.animal.destaque { outline: 3px solid var(--verde-vivo); }

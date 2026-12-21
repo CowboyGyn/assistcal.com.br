@@ -9,6 +9,7 @@ import { GERAL } from "../fazenda/carga.js";
 import { calcularDre, mesesDoDre } from "../fazenda/dre.js";
 import { montarParcelas } from "../fazenda/parcelas.js";
 import { pegarLocal, gpsLigado, ligarGps } from "../fazenda/gps.js";
+import { ligarPastos, desenharPastos, esconderPastos } from "./pastos.js";
 
 const CHAVE_PERFIL = "minha-fazenda:perfil"; // { nome, fazendas: [{id, nome}], em }
 const CHAVE_ESCOLHIDA = "minha-fazenda:fazenda"; // id da fazenda escolhida
@@ -286,7 +287,10 @@ async function carregarRebanho(fazenda) {
   if (!fazenda) $("fazendaFluxo").hidden = true;
   if (!fazenda) $("fazendaLocal").hidden = true;
   $("localMensagem").innerHTML = "";
-  if (!fazenda) return;
+  if (!fazenda) {
+    esconderPastos();
+    return;
+  }
   if (fazendaDoRebanho !== fazenda) {
     $("rebanhoResumo").innerHTML = "";
     $("rebanhoLista").innerHTML = "";
@@ -328,10 +332,10 @@ async function atualizarRebanho(fazenda) {
 // Desenha tudo a partir das cópias do aparelho (não precisa de internet).
 async function desenharTudo(fazenda) {
   const lerCopia = (f, assunto) => ler(f, assunto).catch(() => undefined);
-  const [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos, fluxo, recados] = await Promise.all([
+  const [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos, fluxo, recados, pastos] = await Promise.all([
     lerCopia(fazenda, "rebanho"), lerCopia(fazenda, "despesas"), lerCopia(GERAL, "plano"), lerCopia(fazenda, "cadastros"),
     lerCopia(fazenda, "gerencial"), lerCopia(fazenda, "novidades"), lerCopia(fazenda, "historico"), lerCopia(fazenda, "manejo"),
-    lerCopia(fazenda, "gastos"), lerCopia(fazenda, "fluxo"), lerCopia(fazenda, "recados"),
+    lerCopia(fazenda, "gastos"), lerCopia(fazenda, "fluxo"), lerCopia(fazenda, "recados"), lerCopia(fazenda, "pastos"),
   ]);
   if (fazendaDoRebanho !== fazenda) return; // trocou de fazenda no meio
   await desenharFila();
@@ -341,6 +345,7 @@ async function desenharTudo(fazenda) {
   copiaHistorico = historico || null;
   desenharRebanho(rebanho);
   desenharManejo(manejo);
+  await desenharPastos(pastos, rebanho);
   await desenharControleLeite();
   preencherVacas(rebanho);
   preencherEvento(rebanho, cadastros);
@@ -1376,6 +1381,18 @@ setInterval(() => {
     atualizarRebanho(fazendaDoRebanho);
   }
 }, SYNC_MS);
+
+// Pastos e lotes (F4d2) moram em pastos.js; aqui só passa o que ele precisa.
+ligarPastos({
+  fazenda: () => fazendaDoRebanho,
+  rotulo,
+  CATEGORIAS,
+  ORDEM,
+  depoisDeLancar: async () => {
+    await desenharFila();
+    if (navigator.onLine) await atualizarRebanho(fazendaDoRebanho);
+  },
+});
 
 // ---------- Lançar leite (entra na fila; sobe na hora se houver internet) ----------
 

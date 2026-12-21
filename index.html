@@ -1362,6 +1362,97 @@
           <p id="manejoSituacao" class="login-texto"></p>
           <div id="manejoListas"></div>
         </div>
+        <div id="fazendaPastos" class="cartao" hidden>
+          <strong>🌱 Pastos</strong>
+          <p id="pastosSituacao" class="login-texto"></p>
+          <div id="pastosMapa" class="pastos-mapa"></div>
+          <div id="pastosModulos"></div>
+          <div id="pastosLista" class="rebanho-lista"></div>
+          <button type="button" id="btnNovoPiquete" class="secundario">➕ Novo piquete</button>
+          <form id="formPiquete" class="pastos-form" novalidate hidden>
+            <strong id="tituloPiquete">Novo piquete</strong>
+            <input name="id" type="hidden">
+            <label class="campo"><span>Nome</span><input name="nome" type="text" maxlength="60" autocomplete="off" placeholder="ex.: Piquete 1"></label>
+            <label class="campo"><span>Módulo (opcional: grupo de piquetes)</span><select name="modulo_lista"></select></label>
+            <label class="campo" id="campoModuloNovo" hidden><span>Nome do módulo novo</span><input name="modulo" type="text" maxlength="60" autocomplete="off" placeholder="ex.: Módulo vacas"></label>
+            <label class="campo"><span>Capim</span><select name="forrageira"></select></label>
+            <p id="piqueteMetas" class="animal-cat"></p>
+
+            <div class="pastos-gps">
+              <strong>📐 Área</strong>
+              <p class="login-texto">Ande em volta do piquete, rente à cerca, com o celular na mão e a tela ligada. O app marca um ponto a cada poucos metros. Nos cantos, toque em "Marcar canto" para ficar mais certo.</p>
+              <div class="san-botoes">
+                <button type="button" id="btnAndarCerca" class="secundario">🚶 Andar a cerca</button>
+                <button type="button" id="btnMarcarCanto" class="secundario" hidden>📍 Marcar canto</button>
+                <button type="button" id="btnApagarCerca" class="link" hidden>Apagar o desenho</button>
+              </div>
+              <p id="cercaSituacao" class="animal-cat"></p>
+              <div id="cercaDesenho" class="pastos-mapa pequeno"></div>
+              <label class="campo"><span>Área (ha): digite, ou use a do GPS</span><input name="area_ha" type="text" inputmode="decimal" autocomplete="off"></label>
+            </div>
+
+            <details class="pastos-mais">
+              <summary>Mais (opcional)</summary>
+              <label class="campo"><span>Plantio</span><input name="data_plantio" type="date"></label>
+              <div class="revisar-linha">
+                <label class="campo"><span>Altura de entrada (cm)</span><input name="altura_entrada_cm" type="text" inputmode="decimal" autocomplete="off"></label>
+                <label class="campo"><span>Altura de saída (cm)</span><input name="altura_saida_cm" type="text" inputmode="decimal" autocomplete="off"></label>
+              </div>
+              <p class="animal-cat">Vazio = as metas do capim. Só mude com orientação técnica.</p>
+              <div class="revisar-linha">
+                <label class="campo"><span>Capacidade nas águas (UA/ha)</span><input name="capacidade_aguas_ua_ha" type="text" inputmode="decimal" autocomplete="off"></label>
+                <label class="campo"><span>Capacidade na seca (UA/ha)</span><input name="capacidade_seca_ua_ha" type="text" inputmode="decimal" autocomplete="off"></label>
+              </div>
+              <label class="campo"><span>Observações</span><input name="observacoes" type="text" maxlength="300"></label>
+            </details>
+            <p id="erroPiquete" class="erro" role="alert" hidden></p>
+            <div class="san-botoes">
+              <button type="submit" class="primario">Salvar piquete</button>
+              <button type="button" id="btnCancelarPiquete" class="link">Cancelar</button>
+            </div>
+          </form>
+          <p id="okPastos" class="aviso ok" hidden></p>
+        </div>
+        <div id="fazendaLotes" class="cartao" hidden>
+          <strong>🐮 Lotes de manejo</strong>
+          <p class="login-texto">Cada animal fica em um lote. É o lote que entra e sai dos piquetes.</p>
+          <div id="lotesLista" class="rebanho-lista"></div>
+          <div class="san-botoes">
+            <button type="button" id="btnNovoLote" class="secundario">➕ Novo lote</button>
+            <button type="button" id="btnMoverAnimais" class="secundario">🔀 Mover animais</button>
+          </div>
+          <form id="formLote" class="pastos-form" novalidate hidden>
+            <strong id="tituloLote">Novo lote</strong>
+            <input name="id" type="hidden">
+            <label class="campo"><span>Nome</span><input name="nome" type="text" maxlength="60" autocomplete="off" placeholder="ex.: Vacas em lactação"></label>
+            <label class="campo"><span>Para que serve (opcional)</span><input name="finalidade" type="text" maxlength="100" autocomplete="off" placeholder="ex.: vacas de alta produção"></label>
+            <p id="erroLote" class="erro" role="alert" hidden></p>
+            <div class="san-botoes">
+              <button type="submit" class="primario">Salvar lote</button>
+              <button type="button" id="btnCancelarLote" class="link">Cancelar</button>
+            </div>
+          </form>
+          <form id="formMover" class="pastos-form" novalidate hidden>
+            <strong>🔀 Mover animais</strong>
+            <label class="campo"><span>Para o lote</span><select name="lote"></select></label>
+            <label class="campo"><span>Data</span><input name="data" type="date"></label>
+            <div class="san-animais">
+              <div class="animal-linha"><strong>Animais</strong><span id="moverContagem" class="animal-cat"></span></div>
+              <label class="campo"><span>Mostrar</span><select name="filtro"></select></label>
+              <div class="san-botoes">
+                <button type="button" class="link" data-mover-marcar="todos">Marcar todos</button>
+                <button type="button" class="link" data-mover-marcar="nenhum">Desmarcar</button>
+              </div>
+              <div id="moverLista" class="san-lista"></div>
+            </div>
+            <p id="erroMover" class="erro" role="alert" hidden></p>
+            <div class="san-botoes">
+              <button type="submit" class="primario">Mover</button>
+              <button type="button" id="btnCancelarMover" class="link">Cancelar</button>
+            </div>
+          </form>
+          <p id="okLotes" class="aviso ok" hidden></p>
+        </div>
         <form id="formDespesa" class="cartao" novalidate hidden>
           <strong>🧾 Lançar despesa sem nota</strong>
           <p class="login-texto">Entra <b>pendente</b>: o financeiro confere e aprova. Não sabe a conta ou o centro? Deixe "o financeiro escolhe".</p>

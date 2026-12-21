@@ -114,6 +114,13 @@ export async function baixarGerencial(fazenda) {
   return dados;
 }
 
+// Pastos (script 68): piquetes com o contorno, situação, lotes, pastejos, adubação e produtos.
+export async function baixarPastos(fazenda) {
+  const pastos = await chamar("pastos_app", { p_fazenda_id: fazenda });
+  await guardar(fazenda, "pastos", pastos);
+  return pastos;
+}
+
 // Tudo de uma vez. Um assunto que falha não impede os outros; devolve os erros (vazio = tudo certo).
 // Recados de voz da pessoa (script 63): os que ainda não foram lançados nem descartados.
 export async function baixarRecados(fazenda) {
@@ -140,6 +147,7 @@ export async function baixarTudo(fazenda) {
     baixarGastos(fazenda),
     baixarFluxo(fazenda),
     baixarRecados(fazenda),
+    baixarPastos(fazenda),
   ]);
   return resultados.filter((r) => r.status === "rejected").map((r) => r.reason);
 }
