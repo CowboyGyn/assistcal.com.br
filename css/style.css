@@ -870,3 +870,11 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 .tabela-relat th { position: sticky; top: 0; background: var(--superficie); }
 .tabela-relat .num { text-align: right; }
 .tabela-relat tfoot td { font-weight: 700; border-top: 2px solid var(--borda); }
+/* a tabela larga da prévia não pode alargar o cartão (o item da grade não encolhe abaixo do conteúdo sem min-width: 0) */
+#fazendaRelatorios { grid-template-columns: minmax(0, 1fr); }
+#fazendaRelatorios > *, .relat-bloco > * { min-width: 0; }
+.relat-rolar { max-width: 100%; }
+.relat-sql { width: 100%; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 10px; background: var(--superficie); color: var(--texto); font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; resize: vertical; box-sizing: border-box; }
+.relat-sql:focus { outline: 2px solid var(--verde); outline-offset: 1px; }
+.relat-tabelas { max-height: 300px; overflow-y: auto; font-size: 0.8rem; border: 1px solid var(--borda); border-radius: 8px; padding: 6px 8px; }
+.relat-tabelas code { overflow-wrap: anywhere; }

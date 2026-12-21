@@ -1720,6 +1720,19 @@
             <button type="button" id="btnRelGuardar" class="link">💾 Guardar este modelo</button>
             <button type="button" id="btnRelApagar" class="link" hidden>🗑️ Apagar este modelo</button>
           </div>
+          <details id="relSql" class="relat-colunas" hidden>
+            <summary>🧑‍💻 Consulta SQL (só leitura, admin)</summary>
+            <p class="login-texto">Precisa de internet. Só SELECT ou WITH, uma consulta por vez, até 5.000 linhas; o banco recusa qualquer gravação.</p>
+            <textarea id="relSqlTexto" class="relat-sql" rows="6" spellcheck="false" placeholder="select brinco, nome, categoria from categoria_animal where fazenda_id = 2"></textarea>
+            <div class="revisar-linha">
+              <button type="button" id="btnRelSqlRodar" class="primario">▶️ Rodar</button>
+              <button type="button" id="btnRelSqlTabelas" class="link">📋 Tabelas e colunas</button>
+            </div>
+            <div id="relSqlTabelas" class="relat-tabelas" hidden></div>
+            <p id="relSqlSituacao" class="login-texto"></p>
+            <div id="relSqlResultado"></div>
+            <button type="button" id="btnRelSqlBaixar" class="link" hidden>⬇️ Baixar planilha (Excel)</button>
+          </details>
         </div>
         <div class="cartao">
           <form id="formFazendaSenha" class="cartao senha-nova" novalidate hidden>

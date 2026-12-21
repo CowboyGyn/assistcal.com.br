@@ -360,7 +360,7 @@ async function desenharTudo(fazenda) {
   copiaGastos = gastos || null;
   planoGastos = plano?.valor || null;
   desenharGastos();
-  desenharRelatorios({ rebanho, historico, pastos, gastos, plano });
+  desenharRelatorios({ rebanho, historico, pastos, gastos, plano, cadastros });
   desenharFluxo(fluxo);
 }
 

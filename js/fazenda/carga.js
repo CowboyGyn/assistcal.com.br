@@ -98,7 +98,8 @@ export async function baixarCadastros(fazenda) {
   ]);
   const local = fazendas[0] || {};
   const podeLocal = !!perfil[0]?.administrador_sistema || papeis.some((p) => ["dono", "gerente"].includes(p.papel));
-  const cadastros = { touros, motivos, produtos, doencas, exames, procedimentos, local, podeLocal };
+  const admin = !!perfil[0]?.administrador_sistema; // consulta SQL (script 78)
+  const cadastros = { touros, motivos, produtos, doencas, exames, procedimentos, local, podeLocal, admin };
   await Promise.all([guardar(GERAL, "plano", { plano, centros }), guardar(fazenda, "cadastros", cadastros)]);
   return { plano, centros, ...cadastros };
 }

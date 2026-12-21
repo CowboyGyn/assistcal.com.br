@@ -5,6 +5,7 @@
 // a cada redesenho; esconderRelatorios sem fazenda).
 import { $, escapar } from "./comum.js";
 import { ASSUNTOS, OPERACOES, PRONTOS, montarLinhas, aplicar, totais, formatar, paraCsv } from "../fazenda/relatorio.js";
+import { chamar } from "../fazenda/api.js";
 
 const GUARDADOS = "minha-fazenda:relatorios"; // modelos da pessoa, neste aparelho
 const MOSTRAR = 200; // linhas na prévia (a planilha leva todas)
@@ -55,6 +56,7 @@ export function desenharRelatorios(c) {
   const datas = [c.rebanho, c.historico].map((x) => x?.em).filter(Boolean).sort();
   quando = datas[0] ?? null;
   $("fazendaRelatorios").hidden = !copias.rebanho;
+  $("relSql").hidden = !c.cadastros?.valor?.admin; // consulta SQL: só o admin (script 78)
   if (!copias.rebanho) return;
   if (!ligado) ligar();
   if (!modelo || (ASSUNTOS[modelo.assunto].financeiro && !financeiro)) modelo = doZero("animais");
@@ -242,6 +244,7 @@ function ligar() {
   $("btnRelBaixar").addEventListener("click", baixar);
   $("btnRelGuardar").addEventListener("click", guardar);
   $("btnRelApagar").addEventListener("click", apagar);
+  ligarSql();
 }
 
 function baixar() {
@@ -288,4 +291,96 @@ function apagar() {
   escolhido = "";
   preencherModelos();
   desenharTudo();
+}
+
+// ---------- consulta SQL só leitura (admin, script 78): roda no banco, precisa de internet ----------
+const ULTIMA_SQL = "minha-fazenda:sql";
+let resultadoSql = null; // { colunas, linhas }
+
+function colunasDoResultado(linhas) {
+  return (linhas.length ? Object.keys(linhas[0]) : []).map((nome) => {
+    const v = linhas.map((l) => l[nome]).filter((x) => x != null);
+    let tipo = "texto";
+    if (v.length && v.every((x) => typeof x === "number")) tipo = "numero";
+    else if (v.length && v.every((x) => typeof x === "boolean")) tipo = "simnao";
+    else if (v.length && v.every((x) => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x))) tipo = "data";
+    const casas = tipo === "numero" && v.every(Number.isInteger) ? 0 : 2;
+    return { id: nome, nome, tipo, casas };
+  });
+}
+
+function ligarSql() {
+  $("relSqlTexto").value = localStorage.getItem(ULTIMA_SQL) || "";
+  $("btnRelSqlRodar").addEventListener("click", rodarSql);
+  $("relSqlTexto").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) rodarSql(); // Ctrl+Enter roda
+  });
+  $("btnRelSqlTabelas").addEventListener("click", mostrarTabelas);
+  $("btnRelSqlBaixar").addEventListener("click", () => {
+    if (!resultadoSql) return;
+    const arquivo = new Blob([paraCsv(resultadoSql.colunas, resultadoSql.linhas)], { type: "text/csv;charset=utf-8" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(arquivo);
+    link.download = `consulta-${hojeIso()}.csv`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  });
+}
+
+let rodando = false;
+async function rodarSql() {
+  if (rodando) return;
+  const sql = $("relSqlTexto").value.trim();
+  if (!sql) return;
+  if (!navigator.onLine) {
+    $("relSqlSituacao").textContent = "📴 Sem internet: a consulta SQL roda no banco.";
+    return;
+  }
+  localStorage.setItem(ULTIMA_SQL, sql);
+  rodando = true;
+  $("btnRelSqlRodar").disabled = true;
+  $("relSqlSituacao").textContent = "⏳ Rodando...";
+  $("relSqlResultado").innerHTML = "";
+  $("btnRelSqlBaixar").hidden = true;
+  resultadoSql = null;
+  try {
+    const r = await chamar("consulta_sql_app", { p_sql: sql });
+    // valor que é objeto/lista (jsonb, array) vira texto
+    const linhas = r.linhas.map((l) => Object.fromEntries(Object.entries(l).map(([k, v]) => [k, v !== null && typeof v === "object" ? JSON.stringify(v) : v])));
+    const colunas = colunasDoResultado(linhas);
+    resultadoSql = { colunas, linhas };
+    $("relSqlSituacao").textContent = `${r.quantidade} linha(s) em ${r.ms} ms${r.cortado ? ` · ⚠️ cortado em ${r.limite} linhas: filtre mais` : ""}${r.quantidade > MOSTRAR ? ` · mostrando ${MOSTRAR} (a planilha leva todas)` : ""}.`;
+    if (!linhas.length) return;
+    const num = (c) => (c.tipo === "numero" ? ` class="num"` : "");
+    $("relSqlResultado").innerHTML = `<div class="relat-rolar"><table class="tabela-relat">
+      <thead><tr>${colunas.map((c) => `<th${num(c)}>${escapar(c.nome)}</th>`).join("")}</tr></thead>
+      <tbody>${linhas.slice(0, MOSTRAR).map((l) => `<tr>${colunas.map((c) => `<td${num(c)}>${escapar(formatar(l[c.id], c))}</td>`).join("")}</tr>`).join("")}</tbody>
+      </table></div>`;
+    $("btnRelSqlBaixar").hidden = false;
+  } catch (erro) {
+    $("relSqlSituacao").textContent = `❌ ${erro.message}`;
+  } finally {
+    rodando = false;
+    $("btnRelSqlRodar").disabled = false;
+  }
+}
+
+async function mostrarTabelas() {
+  const caixa = $("relSqlTabelas");
+  if (!caixa.hidden) {
+    caixa.hidden = true;
+    return;
+  }
+  caixa.hidden = false;
+  if (caixa.dataset.cheia) return;
+  caixa.textContent = "⏳ Buscando...";
+  try {
+    const lista = await chamar("consulta_sql_tabelas", {});
+    caixa.innerHTML = lista.map((t) => `<details><summary><b>${escapar(t.nome)}</b> (${t.tipo})</summary><code>${escapar((t.colunas || []).join(", "))}</code></details>`).join("");
+    caixa.dataset.cheia = "1";
+  } catch (erro) {
+    caixa.textContent = navigator.onLine ? `❌ ${erro.message}` : "📴 Sem internet.";
+  }
 }
