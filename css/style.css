@@ -855,3 +855,18 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 #adubacaoPrevia p, #analisePrevia p { margin: 2px 0; }
 .solo-hist { display: grid; gap: 8px; padding-top: 6px; }
 .solo-hist p { margin: 0; }
+
+/* Minha Fazenda: 📑 Relatórios */
+.relat-colunas summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.relat-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 12px; max-height: 280px; overflow-y: auto; }
+.relat-bloco { display: grid; gap: 6px; }
+.relat-rotulo { font-size: 0.85rem; color: var(--texto-suave); }
+.relat-filtro { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.relat-filtro select, .relat-filtro input { flex: 1 1 120px; min-width: 0; }
+.relat-filtro .remover { flex: 0 0 auto; }
+.relat-rolar { overflow-x: auto; max-height: 420px; overflow-y: auto; border: 1px solid var(--borda); border-radius: 8px; }
+.tabela-relat { border-collapse: collapse; font-size: 0.82rem; white-space: nowrap; width: 100%; }
+.tabela-relat th, .tabela-relat td { padding: 4px 8px; border-bottom: 1px solid var(--borda); text-align: left; }
+.tabela-relat th { position: sticky; top: 0; background: var(--superficie); }
+.tabela-relat .num { text-align: right; }
+.tabela-relat tfoot td { font-weight: 700; border-top: 2px solid var(--borda); }

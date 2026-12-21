@@ -1678,6 +1678,49 @@
           <div id="fluxoMeses"></div>
           <div id="fluxoProximas"></div>
         </div>
+        <div id="fazendaRelatorios" class="cartao" hidden>
+          <strong>📑 Relatórios</strong>
+          <p class="login-texto">Escolha um modelo ou monte o seu: assunto, colunas, filtros e ordem. Funciona sem internet (com a cópia do aparelho) e baixa uma planilha que o Excel abre.</p>
+          <label class="campo">
+            <span>Modelo</span>
+            <select id="relModelo"></select>
+          </label>
+          <label class="campo">
+            <span>Assunto</span>
+            <select id="relAssunto"></select>
+          </label>
+          <details class="relat-colunas">
+            <summary id="relColunasResumo">Colunas</summary>
+            <div class="revisar-linha">
+              <button type="button" id="btnRelTodas" class="link">Marcar todas</button>
+              <button type="button" id="btnRelPrincipais" class="link">Só as principais</button>
+            </div>
+            <div id="relColunas" class="relat-lista"></div>
+          </details>
+          <div class="relat-bloco">
+            <span class="relat-rotulo">Filtros</span>
+            <div id="relFiltros"></div>
+            <button type="button" id="btnRelFiltro" class="link">➕ Filtro</button>
+          </div>
+          <div class="relat-bloco">
+            <span class="relat-rotulo">Ordem</span>
+            <div class="revisar-linha">
+              <select id="relOrdem0" aria-label="Ordenar por"></select>
+              <select id="relOrdemDir0" aria-label="Direção"><option value="asc">crescente</option><option value="desc">decrescente</option></select>
+            </div>
+            <div class="revisar-linha">
+              <select id="relOrdem1" aria-label="Depois por"></select>
+              <select id="relOrdemDir1" aria-label="Direção"><option value="asc">crescente</option><option value="desc">decrescente</option></select>
+            </div>
+          </div>
+          <p id="relSituacao" class="login-texto"></p>
+          <div id="relTabela"></div>
+          <button type="button" id="btnRelBaixar" class="primario">⬇️ Baixar planilha (Excel)</button>
+          <div class="revisar-linha">
+            <button type="button" id="btnRelGuardar" class="link">💾 Guardar este modelo</button>
+            <button type="button" id="btnRelApagar" class="link" hidden>🗑️ Apagar este modelo</button>
+          </div>
+        </div>
         <div class="cartao">
           <form id="formFazendaSenha" class="cartao senha-nova" novalidate hidden>
             <strong id="tituloFazendaSenha">Trocar minha senha</strong>

@@ -11,6 +11,7 @@ import { calcularDre, mesesDoDre } from "../fazenda/dre.js";
 import { montarParcelas } from "../fazenda/parcelas.js";
 import { pegarLocal, gpsLigado, ligarGps } from "../fazenda/gps.js";
 import { ligarPastos, desenharPastos, esconderPastos } from "./pastos.js";
+import { desenharRelatorios, esconderRelatorios } from "./relatorios.js";
 
 const CHAVE_PERFIL = "minha-fazenda:perfil"; // { nome, fazendas: [{id, nome}], em }
 const CHAVE_ESCOLHIDA = "minha-fazenda:fazenda"; // id da fazenda escolhida
@@ -290,6 +291,7 @@ async function carregarRebanho(fazenda) {
   $("localMensagem").innerHTML = "";
   if (!fazenda) {
     esconderPastos();
+    esconderRelatorios();
     return;
   }
   if (fazendaDoRebanho !== fazenda) {
@@ -358,6 +360,7 @@ async function desenharTudo(fazenda) {
   copiaGastos = gastos || null;
   planoGastos = plano?.valor || null;
   desenharGastos();
+  desenharRelatorios({ rebanho, historico, pastos, gastos, plano });
   desenharFluxo(fluxo);
 }
 
