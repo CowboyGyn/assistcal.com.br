@@ -326,6 +326,7 @@ button.primario:disabled { opacity: 0.7; cursor: progress; }
 @media (prefers-reduced-motion: reduce) { .selo-novo { animation: none; } }
 .modulo.forragem { --cor-modulo: #6f8a12; }
 .modulo.economico { --cor-modulo: #2a6fb8; }
+.modulo.fazenda { --cor-modulo: #7a4b1f; }
 a.modulo:active { transform: scale(0.985); background: var(--verde-claro); }
 .modulo-icone {
   display: grid;
