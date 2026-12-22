@@ -139,6 +139,13 @@ export async function baixarRecados(fazenda) {
   return recados;
 }
 
+// Inventário do rebanho (script 80): por categoria, elite, total e fotos. Só o financeiro.
+export async function baixarInventario(fazenda) {
+  const inventario = await chamar("inventario_app", { p_fazenda_id: fazenda });
+  await guardar(fazenda, "inventario", inventario);
+  return inventario;
+}
+
 export async function baixarTudo(fazenda) {
   const resultados = await Promise.allSettled([
     baixarRebanho(fazenda),
@@ -151,6 +158,7 @@ export async function baixarTudo(fazenda) {
     baixarFluxo(fazenda),
     baixarRecados(fazenda),
     baixarPastos(fazenda),
+    baixarInventario(fazenda),
   ]);
   return resultados.filter((r) => r.status === "rejected").map((r) => r.reason);
 }

@@ -6,12 +6,13 @@ import { entrar, sair, sessao, consultar, chamar, trocarSenha, pedirLinkSenha, v
 import { TERMOS_FAZENDA_VERSAO } from "../config.js";
 import { ler, apagarTudo, lerFila } from "../fazenda/local.js";
 import { lancar, sincronizar, descartar, jaViNovidades } from "../fazenda/sincronizar.js";
-import { GERAL } from "../fazenda/carga.js";
+import { GERAL, baixarInventario } from "../fazenda/carga.js";
 import { calcularDre, mesesDoDre } from "../fazenda/dre.js";
 import { montarParcelas } from "../fazenda/parcelas.js";
 import { pegarLocal, gpsLigado, ligarGps } from "../fazenda/gps.js";
 import { ligarPastos, desenharPastos, esconderPastos } from "./pastos.js";
 import { desenharRelatorios, esconderRelatorios } from "./relatorios.js";
+import { ligarInventario, desenharInventario, esconderInventario } from "./inventario.js";
 
 const CHAVE_PERFIL = "minha-fazenda:perfil"; // { nome, fazendas: [{id, nome}], em }
 const CHAVE_ESCOLHIDA = "minha-fazenda:fazenda"; // id da fazenda escolhida
@@ -292,6 +293,7 @@ async function carregarRebanho(fazenda) {
   if (!fazenda) {
     esconderPastos();
     esconderRelatorios();
+    esconderInventario();
     return;
   }
   if (fazendaDoRebanho !== fazenda) {
@@ -335,10 +337,11 @@ async function atualizarRebanho(fazenda) {
 // Desenha tudo a partir das cópias do aparelho (não precisa de internet).
 async function desenharTudo(fazenda) {
   const lerCopia = (f, assunto) => ler(f, assunto).catch(() => undefined);
-  const [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos, fluxo, recados, pastos] = await Promise.all([
+  const [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos, fluxo, recados, pastos, inventario] = await Promise.all([
     lerCopia(fazenda, "rebanho"), lerCopia(fazenda, "despesas"), lerCopia(GERAL, "plano"), lerCopia(fazenda, "cadastros"),
     lerCopia(fazenda, "gerencial"), lerCopia(fazenda, "novidades"), lerCopia(fazenda, "historico"), lerCopia(fazenda, "manejo"),
     lerCopia(fazenda, "gastos"), lerCopia(fazenda, "fluxo"), lerCopia(fazenda, "recados"), lerCopia(fazenda, "pastos"),
+    lerCopia(fazenda, "inventario"),
   ]);
   if (fazendaDoRebanho !== fazenda) return; // trocou de fazenda no meio
   await desenharFila();
@@ -360,6 +363,7 @@ async function desenharTudo(fazenda) {
   copiaGastos = gastos || null;
   planoGastos = plano?.valor || null;
   desenharGastos();
+  desenharInventario(inventario);
   desenharRelatorios({ rebanho, historico, pastos, gastos, plano, cadastros });
   desenharFluxo(fluxo);
 }
@@ -1405,6 +1409,20 @@ setInterval(() => {
     atualizarRebanho(fazendaDoRebanho);
   }
 }, SYNC_MS);
+
+// Inventário do rebanho (script 80) mora em inventario.js.
+ligarInventario({
+  fazenda: () => fazendaDoRebanho,
+  atualizar: async () => {
+    const f = fazendaDoRebanho;
+    try {
+      await baixarInventario(f);
+    } catch {
+      // sem internet ou erro: fica a cópia de antes
+    }
+    if (f === fazendaDoRebanho) desenharInventario(await ler(f, "inventario").catch(() => undefined));
+  },
+});
 
 // Pastos e lotes (F4d2) moram em pastos.js; aqui só passa o que ele precisa.
 ligarPastos({

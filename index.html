@@ -1678,6 +1678,36 @@
           <div id="fluxoMeses"></div>
           <div id="fluxoProximas"></div>
         </div>
+        <div id="fazendaInventario" class="cartao" hidden>
+          <strong>💰 Inventário do rebanho</strong>
+          <p id="invSituacao" class="login-texto"></p>
+          <div id="invTabela"></div>
+          <p id="invAviso" class="login-texto"></p>
+          <div class="revisar-linha">
+            <button type="button" id="btnInvValores" class="link">✏️ Definir valores</button>
+            <button type="button" id="btnInvFoto" class="link">📸 Fechar a foto de hoje</button>
+          </div>
+          <form id="formInvValores" class="cartao" novalidate hidden>
+            <strong>Valor médio por categoria (R$ por animal)</strong>
+            <p class="login-texto">Precisa de internet. Vazio = não muda. Na mesma data, corrige o valor anterior; os de outras datas ficam no histórico.</p>
+            <label class="campo"><span>Valem a partir de</span><input name="vale_desde" type="date" required></label>
+            <div id="invCampos" class="inv-campos"></div>
+            <label class="campo"><span>Observação (opcional)</span><input name="observacoes" type="text" autocomplete="off" placeholder="ex.: preço do leilão de dezembro"></label>
+            <button type="submit" class="primario">Gravar os valores</button>
+            <button type="button" id="btnInvValoresCancelar" class="link">Cancelar</button>
+          </form>
+          <p id="invMensagem" class="login-texto" role="status"></p>
+          <strong class="relat-rotulo">📸 Fotos guardadas</strong>
+          <div id="invFotos"></div>
+          <div id="invComparar" class="relat-bloco" hidden>
+            <span class="relat-rotulo">Comparar duas fotos</span>
+            <div class="revisar-linha">
+              <select id="invComparaA" aria-label="Foto mais antiga"></select>
+              <select id="invComparaB" aria-label="Foto mais nova"></select>
+            </div>
+            <div id="invComparacao"></div>
+          </div>
+        </div>
         <div id="fazendaRelatorios" class="cartao" hidden>
           <strong>📑 Relatórios</strong>
           <p class="login-texto">Escolha um modelo ou monte o seu: assunto, colunas, filtros e ordem. Funciona sem internet (com a cópia do aparelho) e baixa uma planilha que o Excel abre.</p>
