@@ -111,6 +111,7 @@ body {
   cursor: pointer;
 }
 .voltar:not([hidden]) + .topo-logo { display: none; }
+.tema { font-size: 1.05rem; }
 .selo-offline {
   padding: 3px 9px;
   border-radius: 999px;
@@ -767,7 +768,8 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 .ficha-leite th:first-child, .ficha-leite td:first-child { text-align: left; }
 .ficha-eventos { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 4px; font-size: 0.85rem; }
 .ficha-data { display: inline-block; min-width: 5.5em; color: var(--texto-suave); }
-@media (prefers-color-scheme: dark) { .animal-alerta { color: #f0c36a; } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .animal-alerta { color: #f0c36a; } }
+:root[data-theme="dark"] .animal-alerta { color: #f0c36a; }
 .tabela-dre { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; }
 .tabela-dre td { padding: 4px 2px; border-bottom: 1px solid var(--borda); }
 .tabela-dre td.num { text-align: right; white-space: nowrap; }

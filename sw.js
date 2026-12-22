@@ -10,6 +10,7 @@ const ARQUIVOS = [
   "index.html",
   "css/style.css",
   "js/app.js",
+  "js/tema.js",
   "js/config.js",
   "js/uso.js",
   "js/ranking.js",

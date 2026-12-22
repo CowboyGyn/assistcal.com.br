@@ -1,6 +1,7 @@
 // Ponto de entrada: rotas por hash, indicador de conexão e service worker.
 // Cada módulo cuida do seu formulário e resultado.
 import { $ } from "./ui/comum.js";
+import { ligarTema } from "./tema.js";
 import { TERMOS_VERSAO, APP_URL, ENDERECO_ANTIGO } from "./config.js";
 import {
   iniciarLogin,
@@ -25,6 +26,8 @@ import "./ui/exigencia.js";
 import "./ui/formulacao.js";
 import "./ui/convite.js";
 import "./ui/fazenda.js";
+
+ligarTema();
 
 const ROTAS = {
   "": { tela: "tela-inicio", titulo: "Assist Cal" },
