@@ -46,6 +46,8 @@ const ARQUIVOS = [
   "js/ui/dietas.js",
   "js/ui/recolher.js",
   "js/ui/computador.js",
+  "js/ui/leiteplanilha.js",
+  "js/fazenda/leitelote.js",
   "js/migrar.js",
   "js/migrar-receber.js",
   "js/calc/rebanho.js",

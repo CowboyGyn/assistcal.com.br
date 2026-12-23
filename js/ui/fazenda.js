@@ -16,6 +16,7 @@ import { ligarInventario, desenharInventario, esconderInventario } from "./inven
 import { ligarDietas, desenharDietas, esconderDietas } from "./dietas.js";
 import { ligarRecolher, irPara } from "./recolher.js";
 import { ligarComputador } from "./computador.js";
+import { ligarPlanilhaLeite, desenharPlanilhaLeite } from "./leiteplanilha.js";
 
 const CHAVE_PERFIL = "minha-fazenda:perfil"; // { nome, fazendas: [{id, nome}], em }
 const CHAVE_ESCOLHIDA = "minha-fazenda:fazenda"; // id da fazenda escolhida
@@ -281,6 +282,7 @@ async function carregarRebanho(fazenda) {
   $("fazendaSync").hidden = !fazenda;
   $("fazendaVoz").hidden = !fazenda;
   $("formLeite").hidden = !fazenda;
+  $("fazendaLeiteLote").hidden = !fazenda;
   $("formEvento").hidden = !fazenda;
   $("formSanidade").hidden = !fazenda;
   $("formDespesa").hidden = !fazenda;
@@ -359,6 +361,7 @@ async function desenharTudo(fazenda) {
   await desenharDietas(dietas);
   await desenharControleLeite();
   preencherVacas(rebanho);
+  await desenharPlanilhaLeite();
   preencherEvento(rebanho, cadastros);
   preencherSanidade(rebanho, cadastros);
   preencherDespesa(plano);
@@ -1508,11 +1511,28 @@ formLeite.addEventListener("submit", umDeCadaVez(async (e) => {
   ok.hidden = false;
   await desenharFila();
   await desenharControleLeite();
+  await desenharPlanilhaLeite();
   if (navigator.onLine) {
     await atualizarRebanho(fazendaDoRebanho);
     ok.hidden = true; // o resultado aparece no quadro 🔄 Sincronização
   }
 }));
+
+ligarPlanilhaLeite({
+  fazenda: () => fazendaDoRebanho,
+  vacas: () => vacasEmLactacao,
+  leite: () => leiteDoAparelho(),
+  carencias: () => carenciasHoje,
+  rotulo,
+  dataBr,
+  numBr,
+  hoje: hojeIso,
+  depoisDeLancar: async () => {
+    await desenharFila();
+    await desenharControleLeite();
+    if (navigator.onLine) await atualizarRebanho(fazendaDoRebanho);
+  },
+});
 
 // ---------- Controle leiteiro (histórico do script 55 + o que está na fila) ----------
 // Tudo calculado no aparelho: funciona sem internet. Pesagens ainda na fila aparecem com ⏳.

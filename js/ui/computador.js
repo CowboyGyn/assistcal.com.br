@@ -9,7 +9,7 @@ const CHAVE = "minha-fazenda:aba-pc";
 // a ordem dos cartões aqui é a ordem na tela do computador
 export const SECOES = [
   { id: "inicio", nome: "🏠 Início", cartoes: ["fazendaCabeca", "fazendaSync", "fazendaVoz"] },
-  { id: "leite", nome: "🥛 Leite", cartoes: ["formLeite", "fazendaLeite"] },
+  { id: "leite", nome: "🥛 Leite", cartoes: ["fazendaLeiteLote", "formLeite", "fazendaLeite"] },
   { id: "rebanho", nome: "🐄 Rebanho", cartoes: ["fazendaRebanho", "fazendaManejo", "formEvento", "formSanidade"] },
   { id: "pastos", nome: "🌱 Pastos e lotes", cartoes: ["fazendaPastos", "fazendaSolo", "fazendaLotes"] },
   { id: "dietas", nome: "🥗 Dietas", cartoes: ["fazendaDietasUso", "fazendaDieta", "fazendaAlimentos"] },

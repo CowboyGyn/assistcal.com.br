@@ -1152,6 +1152,27 @@
           <p id="okLeite" class="aviso ok" hidden></p>
           <button type="submit" class="primario">Lançar</button>
         </form>
+        <div id="fazendaLeiteLote" class="cartao" hidden>
+          <strong>🧮 Leite de todas as vacas (planilha)</strong>
+          <p class="login-texto">Digite os litros: <b>Enter</b> vai para a vaca de baixo, <b>Tab</b> vai para o lado. O que já foi lançado aparece travado (✓ no sistema, ⏳ esperando subir). O digitado fica guardado no aparelho até você lançar.</p>
+          <label class="campo">
+            <span>Data</span>
+            <input id="loteLeiteData" type="date">
+          </label>
+          <label class="campo">
+            <span>Como anota</span>
+            <select id="loteLeiteModo">
+              <option value="total">Total do dia</option>
+              <option value="2">2 ordenhas</option>
+              <option value="3">3 ordenhas</option>
+            </select>
+          </label>
+          <div id="loteLeiteTabela" class="tabela-rolar"></div>
+          <p id="loteLeiteSoma" class="login-texto"></p>
+          <p id="erroLeiteLote" class="erro" role="alert" hidden></p>
+          <p id="okLeiteLote" class="aviso ok" hidden></p>
+          <button type="button" id="btnLeiteLote" class="primario">Lançar</button>
+        </div>
         <div id="fazendaLeite" class="cartao" hidden>
           <strong>📊 Controle leiteiro</strong>
           <label class="campo">

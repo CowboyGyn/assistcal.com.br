@@ -928,3 +928,11 @@ main:has(#tela-fazenda:not([hidden]) #fazendaPainel.pc:not([hidden])) { max-widt
 #fazendaPainel.pc :is(.cartao, form, div):not([hidden]):not(.grade):has(> .campo) {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 320px)); column-gap: 16px; row-gap: 12px; }
 #fazendaPainel.pc :is(.cartao, form, div):not(.grade):has(> .campo) > :not(.campo) { grid-column: 1 / -1; }
+/* Planilha do leite (H2) */
+.lote-leite td, .lote-leite th { padding: 4px 6px; }
+.lote-leite th.num, .lote-leite td.num { text-align: right; white-space: nowrap; }
+.lote-celula { width: 5.5em; padding: 6px 8px; text-align: right; }
+.lote-celula.lote-ruim { border-color: var(--erro); background: var(--erro-fundo); }
+.lote-celula.lote-alto { border-color: var(--alerta); background: var(--alerta-fundo); }
+.lote-ja { color: var(--texto-suave); }
+#fazendaPainel.pc .lote-leite { max-width: 760px; }
