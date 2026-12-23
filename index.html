@@ -1668,6 +1668,85 @@
           </form>
           <p id="okAlimentos" class="aviso ok" hidden></p>
         </div>
+        <div id="fazendaDieta" class="cartao" hidden>
+          <strong>🥗 Nova dieta</strong>
+          <p class="login-texto">Escolha o lote: peso, leite e DEL vêm do rebanho. <b>Formular</b> = o app escolhe os kg de maior sobra; <b>Informar</b> = você digita a dieta que já usa e o app confere.</p>
+          <button type="button" id="btnNovaDieta" class="secundario">➕ Nova dieta</button>
+
+          <form id="formDieta" class="pastos-form" novalidate hidden>
+            <label class="campo"><span>Lote</span><select name="lote"></select></label>
+            <p id="dietaLoteInfo" class="animal-cat"></p>
+            <div class="revisar-linha">
+              <label class="campo"><span>Categoria</span><select name="categoria">
+                <option value="lactacao">Vacas em lactação</option>
+                <option value="seca">Vacas secas</option>
+                <option value="novilha">Novilhas</option>
+              </select></label>
+              <label class="campo"><span>Começa em</span><input name="vale_desde" type="date"></label>
+            </div>
+            <label class="campo"><span>Nome da dieta (opcional)</span><input name="nome" type="text" maxlength="60" placeholder="ex.: Vacas de alta - seca 2026"></label>
+
+            <div class="revisar-linha">
+              <label class="campo"><span>Peso médio (kg)</span><input name="pesoKg" type="text" inputmode="decimal" autocomplete="off"></label>
+              <label class="campo" data-cat="lactacao"><span>Leite potencial (kg/dia)</span><input name="leiteKg" type="text" inputmode="decimal" autocomplete="off"></label>
+              <label class="campo" data-cat="lactacao"><span>Gordura (%)</span><input name="gorduraPct" type="text" inputmode="decimal" autocomplete="off" placeholder="ex.: 3,6"></label>
+              <label class="campo" data-cat="novilha"><span>Ganho máximo (kg/dia)</span><input name="ganhoKg" type="text" inputmode="decimal" autocomplete="off" placeholder="0,7"></label>
+            </div>
+            <div class="revisar-linha">
+              <label class="campo" data-cat="lactacao"><span>DEL médio</span><input name="del" type="text" inputmode="numeric" autocomplete="off" placeholder="150"></label>
+              <label class="campo" data-cat="lactacao"><span>Escore corporal</span><input name="ecc" type="text" inputmode="decimal" autocomplete="off" placeholder="3"></label>
+              <label class="campo" data-cat="lactacao"><span>Ordem de parto</span><select name="primipara"><option value="">Multíparas</option><option value="sim">Primíparas</option></select></label>
+              <label class="campo"><span>Dias de gestação</span><input name="diasGestacao" type="text" inputmode="numeric" autocomplete="off"></label>
+            </div>
+            <div class="revisar-linha">
+              <label class="campo" data-cat="lactacao"><span>Preço do leite (R$/L)</span><input name="precoLeite" type="text" inputmode="decimal" autocomplete="off"></label>
+              <label class="campo" data-cat="novilha"><span>Valor do kg de ganho (R$)</span><input name="valorGanho" type="text" inputmode="decimal" autocomplete="off"></label>
+            </div>
+            <p id="dietaPrecoLeite" class="animal-cat" data-cat="lactacao"></p>
+            <details class="pastos-mais">
+              <summary>Mais ajustes do animal</summary>
+              <div class="revisar-linha">
+                <label class="campo" data-cat="lactacao"><span>Proteína do leite (%)</span><input name="proteinaLeitePct" type="text" inputmode="decimal" autocomplete="off" placeholder="3,2"></label>
+                <label class="campo" data-cat="novilha"><span>Peso adulto (kg)</span><input name="pesoAdultoKg" type="text" inputmode="decimal" autocomplete="off" placeholder="500"></label>
+                <label class="campo" data-cat="lactacao seca"><span>Variação de peso (kg/dia)</span><input name="variacaoPesoKg" type="text" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+              </div>
+              <div class="revisar-linha">
+                <label class="campo"><span>Caminhada (km/dia)</span><input name="caminhadaKm" type="text" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+                <label class="campo"><span>Consumo de MS (kg/dia)</span><input name="cmsKg" type="text" inputmode="decimal" autocomplete="off" placeholder="previsto"></label>
+              </div>
+              <p class="animal-cat">Vazio = a referência (a mesma da Exigência nutricional).</p>
+            </details>
+
+            <div class="campo"><span>Como fazer</span>
+              <label class="marcar"><input type="radio" name="modo" value="formulada" checked> Formular: o app escolhe os kg</label>
+              <label class="marcar"><input type="radio" name="modo" value="informada"> Informar a dieta que já uso</label>
+            </div>
+            <div class="campo"><span>Alimentos (marque os que entram; preço em R$/kg de MN)</span>
+              <div id="dietaAlimentos" class="dieta-alimentos"></div>
+            </div>
+            <details class="pastos-mais">
+              <summary>Limites da dieta</summary>
+              <div class="revisar-linha">
+                <label class="campo"><span>FDN mín. (% MS)</span><input name="fdnMinPct" type="text" inputmode="decimal" autocomplete="off"></label>
+                <label class="campo"><span>FDN forragem mín.</span><input name="fdnForragemMinPct" type="text" inputmode="decimal" autocomplete="off"></label>
+                <label class="campo"><span>Concentrado máx.</span><input name="concentradoMaxPct" type="text" inputmode="decimal" autocomplete="off"></label>
+              </div>
+              <div class="revisar-linha">
+                <label class="campo"><span>EE máx. (% MS)</span><input name="eeMaxPct" type="text" inputmode="decimal" autocomplete="off"></label>
+                <label class="campo"><span>FDN máx. (% do PV)</span><input name="fdnMaxPctPv" type="text" inputmode="decimal" autocomplete="off"></label>
+              </div>
+              <p class="animal-cat">Vazio = a referência (NRC 2001 e Mertens).</p>
+            </details>
+            <label class="campo"><span>Observações (opcional)</span><input name="observacoes" type="text" maxlength="300"></label>
+            <p id="erroDieta" class="erro" role="alert" hidden></p>
+            <div class="san-botoes">
+              <button type="submit" class="primario">Calcular</button>
+              <button type="button" id="btnCancelarDieta" class="link">Cancelar</button>
+            </div>
+            <div id="dietaResultado" hidden></div>
+          </form>
+          <p id="okDieta" class="aviso ok" hidden></p>
+        </div>
         <form id="formDespesa" class="cartao" novalidate hidden>
           <strong>🧾 Lançar despesa sem nota</strong>
           <p class="login-texto">Entra <b>pendente</b>: o financeiro confere e aprova. Não sabe a conta ou o centro? Deixe "o financeiro escolhe".</p>

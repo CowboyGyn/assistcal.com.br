@@ -857,6 +857,14 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 #adubacaoPrevia p, #analisePrevia p { margin: 2px 0; }
 .solo-hist { display: grid; gap: 8px; padding-top: 6px; }
 .solo-hist p { margin: 0; }
+/* Dietas (Minha Fazenda, script 83) */
+#formDieta .marcar { display: flex; align-items: center; gap: 8px; justify-content: flex-start; }
+#formDieta .marcar input[type="checkbox"], #formDieta .marcar input[type="radio"] { width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; flex: none; }
+.dieta-alimentos { display: grid; gap: 6px; }
+.dieta-alimento { padding: 6px 0; border-bottom: 1px dashed var(--borda); }
+.tabela-rolar { overflow-x: auto; min-width: 0; }
+.tabela-rolar table { font-size: 0.85rem; }
+#dietaResultado p { margin: 2px 0; }
 
 /* Minha Fazenda: 📑 Relatórios */
 .relat-colunas summary { cursor: pointer; font-weight: 600; padding: 6px 0; }

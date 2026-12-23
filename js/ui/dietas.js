@@ -1,8 +1,10 @@
 // Minha Fazenda: dietas (script 83).
-// D1 (esta parte): 🌾 Alimentos da fazenda — a lista da fazenda (da tabela NASEM ou com análise
+// D1: 🌾 Alimentos da fazenda — a lista da fazenda (da tabela NASEM ou com análise
 // própria), corrigir, inativar e o preço por kg de matéria natural com "vale desde".
 // Quem vê o cartão: quem registra dietas (dono, gerente, técnico zootécnico, admin) e quem vê custo
 // (+ técnico financeiro). O funcionário NÃO vê este cartão (ele vê só os kg da dieta, na D3).
+// D2: 🥗 Nova dieta — escolhe o lote (peso, leite, DEL e primíparas vêm do rebanho), formula (a conta
+// da calculadora, js/calc/formulacao.js) ou informa a dieta que já usa (o app confere) e salva.
 // Tudo entra na fila e sobe pelo executar_app: funciona sem internet.
 // Quem chama: fazenda.js (ligarDietas uma vez; desenharDietas a cada redesenho).
 import { $, escapar, numero } from "./comum.js";
@@ -10,7 +12,8 @@ import { umDeCadaVez } from "../fazenda/trava.js";
 import { lancar } from "../fazenda/sincronizar.js";
 import { lerFila } from "../fazenda/local.js";
 import { sessao } from "../fazenda/api.js";
-import { ALIMENTOS_NASEM, TIPOS } from "../calc/formulacao.js";
+import { ALIMENTOS_NASEM, TIPOS, LIMITES_PADRAO, KG_POR_LITRO, formular, avaliarDieta } from "../calc/formulacao.js";
+import { calcularExigencia, REFERENCIAS } from "../calc/exigencia.js";
 
 const OPERACOES = new Set(["alimento_salvar", "alimento_inativar", "alimento_preco", "dieta_salvar", "dieta_anular"]);
 // campos da composição: nome na tela, faixa (mesmas do banco), casas
@@ -59,10 +62,12 @@ export async function desenharDietas(dietas) {
   pendentes = (await lerFila().catch(() => [])).filter(
     (i) => i.usuario === eu && i.fazenda === fazenda && i.situacao === "pendente" && OPERACOES.has(i.operacao));
   desenharAlimentos();
+  desenharNovaDieta();
 }
 
 export function esconderDietas() {
   $("fazendaAlimentos").hidden = true;
+  $("fazendaDieta").hidden = true;
 }
 
 async function depois(idOk) {
@@ -288,4 +293,362 @@ formPreco.addEventListener("submit", umDeCadaVez(async (e) => {
     `💲 ${a.nome}: ${reais(preco, 2)}/kg desde ${dataBr(f.vale_desde.value)}`);
   fecharPreco();
   await depois("okAlimentos");
+}));
+
+// ---------- 🥗 Nova dieta (D2) ----------
+
+const formDieta = $("formDieta");
+const CAMPOS_ANIMAL = ["pesoKg", "leiteKg", "gorduraPct", "proteinaLeitePct", "del", "ecc", "ganhoKg", "pesoAdultoKg",
+  "variacaoPesoKg", "diasGestacao", "caminhadaKm", "cmsKg"];
+const CAMPOS_LIMITES = ["fdnMinPct", "fdnForragemMinPct", "concentradoMaxPct", "eeMaxPct", "fdnMaxPctPv"];
+// da exigência calculada, o que fica guardado na dieta (o resto se recalcula)
+const GUARDAR_EXIGENCIA = ["nome", "pesoKg", "leiteKg", "gorduraPct", "proteinaLeitePct", "del", "ecc", "primipara", "diasGestacao",
+  "ganhoKg", "pesoAdultoKg", "cmsKg", "cmsPrevistoKg", "ndtKg", "pbG", "caDietaG", "pDietaG"];
+let calculo = null; // o último Calcular: { dados (para salvar), d (dieta avaliada), ... }
+
+const lote = (id) => copia?.lotes.find((l) => l.lote_id === id);
+// preço do alimento numa data (o último "vale desde" até a data), da cópia do aparelho
+const precoEm = (id, data) => {
+  const p = (copia?.precos || []).filter((x) => x.alimento_id === id && x.vale_desde <= data)
+    .sort((a, b) => b.vale_desde.localeCompare(a.vale_desde))[0];
+  return p ? Number(p.preco_kg_mn) : null;
+};
+const loteAtual = () => (formDieta.elements.lote.value ? lote(Number(formDieta.elements.lote.value)) : null);
+const modoAtual = () => formDieta.elements.modo.value;
+const categoriaAtual = () => formDieta.elements.categoria.value;
+
+function desenharNovaDieta() {
+  const cartao = $("fazendaDieta");
+  cartao.hidden = !copia?.pode_registrar;
+  if (cartao.hidden) return;
+  const naFila = pendentes.filter((i) => i.operacao === "dieta_salvar");
+  $("btnNovaDieta").hidden = !formDieta.hidden;
+  if (naFila.length) {
+    $("okDieta").textContent = `⏳ Esperando subir: ${naFila.map((i) => i.resumo).join("; ")}.`;
+    $("okDieta").hidden = false;
+  } else if ($("okDieta").textContent.startsWith("⏳")) {
+    $("okDieta").hidden = true; // já subiu
+  }
+}
+
+// a categoria que mais combina com o lote
+function categoriaDoLote(l) {
+  const c = l?.categorias || {};
+  const soma = (pref) => Object.entries(c).filter(([k]) => k.startsWith(pref)).reduce((s, [, v]) => s + v, 0);
+  const contas = { lactacao: c.vaca_lactacao || 0, seca: c.vaca_seca || 0, novilha: soma("novilha") };
+  const melhor = Object.entries(contas).sort((a, b) => b[1] - a[1])[0];
+  return melhor[1] > 0 ? melhor[0] : null;
+}
+
+function abrirDieta() {
+  formDieta.reset();
+  calculo = null;
+  $("dietaResultado").hidden = true;
+  $("dietaResultado").innerHTML = "";
+  const f = formDieta.elements;
+  f.lote.innerHTML = (copia.lotes || []).map((l) => `<option value="${l.lote_id}">${escapar(l.nome)} (${l.animais} animais)</option>`).join("") +
+    `<option value="">— sem lote: vale para a categoria inteira —</option>`;
+  f.vale_desde.value = hojeIso();
+  f.vale_desde.max = hojeIso();
+  for (const c of CAMPOS_LIMITES) f[c].placeholder = paraCampo(LIMITES_PADRAO[c]);
+  const pl = copia.preco_leite;
+  $("dietaPrecoLeite").textContent = pl
+    ? `Preço bruto do leite no demonstrativo de ${pl.referencia ? pl.referencia.split("-").reverse().join("/") : "?"}${pl.cliente ? ` (${pl.cliente})` : ""}: ${reais(pl.valor, 4)}/L, sem os descontos. Pode trocar.`
+    : "Sem demonstrativo de leite na fazenda: informe o preço por litro.";
+  preencherDoLote();
+  desenharListaDieta();
+  formDieta.hidden = false;
+  $("btnNovaDieta").hidden = true;
+  $("erroDieta").hidden = true;
+  formDieta.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function fecharDieta() {
+  formDieta.hidden = true;
+  calculo = null;
+  $("btnNovaDieta").hidden = !copia?.pode_registrar;
+}
+
+// lote escolhido: preenche o que o rebanho sabe (tudo pode ser trocado)
+// sem lote: os mesmos números da categoria inteira (script 84, 'grupos')
+const grupoAtual = () => copia?.grupos?.[categoriaAtual()] || null;
+const NOME_GRUPO = { lactacao: "vacas em lactação", seca: "vacas secas", novilha: "novilhas (recria, aptas e prenhes)" };
+
+function preencherDoLote() {
+  const f = formDieta.elements;
+  const lote = loteAtual();
+  const cat = categoriaDoLote(lote);
+  if (cat) f.categoria.value = cat;
+  const l = lote || grupoAtual(); // os números: do lote ou da categoria
+  f.pesoKg.value = l?.peso_medio_kg != null ? paraCampo(Math.round(l.peso_medio_kg)) : "";
+  f.leiteKg.value = l?.leite_medio_30d != null ? paraCampo(Math.round(l.leite_medio_30d * KG_POR_LITRO * 2) / 2) : "";
+  f.del.value = l?.del_medio != null ? String(l.del_medio) : "";
+  f.primipara.value = l && l.vacas_lactacao && l.primiparas > l.vacas_lactacao / 2 ? "sim" : "";
+  f.precoLeite.value = copia.preco_leite ? paraCampo(copia.preco_leite.valor) : f.precoLeite.value;
+  const partes = [];
+  if (l) {
+    partes.push(`${l.animais} animais`);
+    if (l.peso_medio_kg != null) partes.push(`peso médio ${n(l.peso_medio_kg, 0)} kg${l.pesos_estimados ? ` (${l.pesos_estimados} estimado${l.pesos_estimados > 1 ? "s" : ""} pela categoria)` : ""}`);
+    if (l.vacas_lactacao) partes.push(`${l.vacas_lactacao} em lactação, DEL ${n(l.del_medio, 0)}, ${l.primiparas} primípara${l.primiparas === 1 ? "" : "s"}`);
+    if (l.leite_medio_30d != null) partes.push(`leite ${n(l.leite_medio_30d, 1)} L/vaca (média 30 dias) = ${n(l.leite_medio_30d * KG_POR_LITRO, 1)} kg`);
+    if (lote?.dieta_em_uso) partes.push(`dieta em uso: nº ${lote.dieta_em_uso} (a nova fecha ela)`);
+    const emUso = !lote && copia.categorias?.[categoriaAtual()];
+    if (emUso) partes.push(`dieta em uso: nº ${emUso} (a nova fecha ela)`);
+  }
+  $("dietaLoteInfo").textContent = l
+    ? `${lote ? "Do lote" : `Todas as ${NOME_GRUPO[categoriaAtual()]} da fazenda`}: ${partes.join(" · ")}.`
+    : `Sem lote e sem ${NOME_GRUPO[categoriaAtual()]} no rebanho: informe o animal médio.`;
+  if (l?.leite_medio_30d != null) {
+    $("dietaLoteInfo").textContent += " Leite potencial: coloque o que as vacas podem dar, se for mais que a média de hoje.";
+  }
+  mostrarCampos();
+}
+
+function mostrarCampos() {
+  const cat = categoriaAtual();
+  for (const el of formDieta.querySelectorAll("[data-cat]")) el.hidden = !el.dataset.cat.split(" ").includes(cat);
+  const ref = REFERENCIAS[cat];
+  for (const c of CAMPOS_ANIMAL) {
+    if (c in ref && formDieta.elements[c]) formDieta.elements[c].placeholder = paraCampo(ref[c]);
+  }
+  formDieta.elements.cmsKg.placeholder = "previsto";
+  for (const el of formDieta.querySelectorAll(".so-informada")) el.hidden = modoAtual() !== "informada";
+}
+
+// a lista de alimentos para marcar (com o preço de hoje, que pode ser trocado)
+function desenharListaDieta(marcados = null, kgMn = {}) {
+  const lista = copia.alimentos || [];
+  if (!lista.length) {
+    $("dietaAlimentos").innerHTML = `<p class="animal-alerta">Cadastre os alimentos primeiro (cartão 🌾 acima).</p>`;
+    return;
+  }
+  const data = formDieta.elements.vale_desde.value || hojeIso();
+  $("dietaAlimentos").innerHTML = lista.map((a) => {
+    const marcado = marcados ? marcados.includes(a.id) : false;
+    const preco = precoEm(a.id, data);
+    // o preço NÃO se troca aqui (muda pelo 💲 Preço do cartão 🌾); só quem não tem preço ganha o campo
+    return `<div class="dieta-alimento" data-id="${a.id}">
+      <label class="marcar"><input type="checkbox" name="usar" value="${a.id}"${marcado ? " checked" : ""}>
+        <span><b>${escapar(a.nome)}</b> <span class="animal-cat">MS ${n(a.ms_pct)}% · ${preco != null ? `${reais(preco)}/kg` : "sem preço"}</span></span></label>
+      <label class="campo so-informada"><span>Quantos kg de ${escapar(a.nome)} por animal por dia (como vai ao cocho)</span>
+        <input data-kg="${a.id}" type="text" inputmode="decimal" autocomplete="off" value="${kgMn[a.id] != null ? paraCampo(kgMn[a.id]) : ""}" placeholder="kg"></label>
+      ${preco == null ? `<label class="campo"><span>Preço de ${escapar(a.nome)} (R$ por kg, opcional: vira o preço cadastrado)</span>
+        <input data-preco="${a.id}" type="text" inputmode="decimal" autocomplete="off" placeholder="ex.: 0,35"></label>` : ""}
+      </div>`;
+  }).join("");
+  mostrarCampos();
+}
+
+$("btnNovaDieta").addEventListener("click", abrirDieta);
+$("btnCancelarDieta").addEventListener("click", fecharDieta);
+formDieta.addEventListener("change", (e) => {
+  if (e.target.name === "lote") preencherDoLote();
+  if (e.target.name === "vale_desde") {
+    const marcados = [...formDieta.querySelectorAll("input[name=usar]:checked")].map((c) => Number(c.value));
+    const kg = Object.fromEntries([...formDieta.querySelectorAll("[data-kg]")].map((i) => [Number(i.dataset.kg), numero(i.value)]));
+    desenharListaDieta(marcados, kg);
+  }
+  if (e.target.name === "categoria" && !loteAtual()) preencherDoLote(); // sem lote: os números mudam com a categoria
+  if (e.target.name === "categoria" || e.target.name === "modo") mostrarCampos();
+  // digitou os kg: marca o alimento
+  if (e.target.dataset?.kg && numero(e.target.value)) {
+    formDieta.querySelector(`input[name=usar][value="${e.target.dataset.kg}"]`).checked = true;
+  }
+  if (e.target.name !== "usar" && !e.target.dataset?.kg && !e.target.dataset?.preco) return;
+  invalidar();
+});
+formDieta.addEventListener("input", (e) => {
+  if (e.target.closest("#dietaResultado")) return;
+  invalidar();
+});
+// mudou alguma coisa depois de calcular: o resultado não vale mais
+function invalidar() {
+  if (!calculo) return;
+  calculo = null;
+  $("dietaResultado").innerHTML = `<p class="animal-cat">Mudou algo: toque em <b>Calcular</b> de novo.</p>`;
+}
+
+function lerAnimal() {
+  const f = formDieta.elements;
+  const entrada = { categoria: categoriaAtual(), primipara: f.primipara.value === "sim" };
+  for (const c of CAMPOS_ANIMAL) entrada[c] = numero(f[c].value);
+  if (entrada.categoria === "novilha" && entrada.ganhoKg == null) entrada.ganhoKg = REFERENCIAS.novilha.ganhoKg;
+  return entrada;
+}
+
+function lerLimites() {
+  const l = {};
+  for (const c of CAMPOS_LIMITES) {
+    const v = numero(formDieta.elements[c].value);
+    l[c] = v == null ? LIMITES_PADRAO[c] : v;
+  }
+  return l;
+}
+
+// alimentos marcados, no formato da conta (js/calc/formulacao.js)
+function lerAlimentos() {
+  return [...formDieta.querySelectorAll("input[name=usar]:checked")].map((c) => {
+    const a = alimento(Number(c.value));
+    const digitado = numero(formDieta.querySelector(`[data-preco="${a.id}"]`)?.value);
+    const cadastrado = precoEm(a.id, formDieta.elements.vale_desde.value || hojeIso());
+    const preco = cadastrado ?? digitado;
+    const kg = numero(formDieta.querySelector(`[data-kg="${a.id}"]`).value);
+    return {
+      banco: a, kgMn: kg, precoInformado: preco, precoDigitado: cadastrado == null ? digitado : null,
+      calc: { id: String(a.id), nome: a.nome, tipo: a.tipo, msPct: Number(a.ms_pct), pbPct: Number(a.pb_pct),
+        ndtPct: Number(a.ndt_pct), fdnPct: Number(a.fdn_pct), eePct: Number(a.ee_pct),
+        amidoPct: a.amido_pct == null ? null : Number(a.amido_pct), caPct: Number(a.ca_pct), pPct: Number(a.p_pct),
+        minPct: a.min_pct == null ? null : Number(a.min_pct), maxPct: a.max_pct == null ? null : Number(a.max_pct),
+        precoKgMn: preco == null || Number.isNaN(preco) ? 0 : preco },
+    };
+  });
+}
+
+function erroDieta(texto) {
+  $("erroDieta").textContent = texto;
+  $("erroDieta").hidden = false;
+  $("dietaResultado").hidden = true;
+  calculo = null;
+}
+
+formDieta.addEventListener("submit", (e) => {
+  e.preventDefault();
+  $("erroDieta").hidden = true;
+  const f = formDieta.elements;
+  const entrada = lerAnimal();
+  const limites = lerLimites();
+  const escolhidos = lerAlimentos();
+  const modo = modoAtual();
+  const cat = entrada.categoria;
+  const precoLeite = numero(f.precoLeite.value);
+  const valorGanho = numero(f.valorGanho.value);
+  if (!f.vale_desde.value || f.vale_desde.value > hojeIso()) return erroDieta("A data de começo não pode ser no futuro.");
+  if (!escolhidos.length) return erroDieta("Marque pelo menos um alimento.");
+  const precoRuim = escolhidos.find((x) => x.precoInformado != null && (Number.isNaN(x.precoInformado) || x.precoInformado <= 0 || x.precoInformado > 1000));
+  if (precoRuim) return erroDieta(`${precoRuim.banco.nome}: preço em R$ por kg de matéria natural (ex.: 0,35).`);
+  let d;
+  let exigencia;
+  let leitePrevisto = null;
+  let ganhoPrevisto = null;
+  try {
+    if (modo === "formulada") {
+      const semPreco = escolhidos.filter((x) => x.precoInformado == null);
+      if (semPreco.length) return erroDieta(`Para formular, informe o preço de: ${semPreco.map((x) => x.banco.nome).join(", ")}.`);
+      const r = formular({ entrada, precoLeite, valorGanho, alimentos: escolhidos.map((x) => x.calc), limites });
+      if (!r.melhor) {
+        const causas = r.potencial.dieta.causas || [];
+        return erroDieta(`Não há dieta que atenda com estes alimentos e limites.${causas.length ? ` O que impede: ${causas.join("; ")}.` : ""} Acrescente alimentos ou mude os limites.`);
+      }
+      d = r.melhor.dieta;
+      exigencia = r.melhor.exigencia;
+      if (r.campo === "leiteKg") leitePrevisto = r.melhor.nivel;
+      if (r.campo === "ganhoKg") ganhoPrevisto = r.melhor.nivel;
+    } else {
+      const faltaKg = escolhidos.find((x) => x.kgMn == null || Number.isNaN(x.kgMn) || x.kgMn <= 0 || x.kgMn > 200);
+      if (faltaKg) return erroDieta(`${faltaKg.banco.nome}: informe os kg de matéria natural por animal por dia (de 0 a 200).`);
+      exigencia = calcularExigencia(entrada);
+      d = avaliarDieta({ exigencia, alimentos: escolhidos.map((x) => x.calc), kgMs: escolhidos.map((x) => x.kgMn * (x.calc.msPct / 100)), limites });
+      if (cat === "lactacao") leitePrevisto = entrada.leiteKg;
+      if (cat === "novilha") ganhoPrevisto = exigencia.ganhoKg ?? entrada.ganhoKg;
+    }
+  } catch (err) {
+    return erroDieta(err.message);
+  }
+  const l = loteAtual();
+  const itens = d.itens.filter((it) => it.kgMs > 0.0005).map((it) => {
+    const x = escolhidos.find((y) => y.calc.id === it.alimento.id);
+    return { alimento_id: x.banco.id, kg_mn: Math.round(it.kgMn * 1000) / 1000, preco_kg_mn: x.precoDigitado };
+  });
+  const semPreco = escolhidos.filter((x) => x.precoInformado == null).map((x) => x.banco.nome);
+  const precoNovo = escolhidos.filter((x) => x.precoDigitado != null).map((x) => `${x.banco.nome} ${reais(x.precoDigitado)}/kg`);
+  calculo = {
+    d, exigencia, leitePrevisto, ganhoPrevisto, semPreco, precoNovo, lote: l, modo, cat, precoLeite, valorGanho,
+    dados: {
+      lote_id: l ? l.lote_id : null, animais: l ? null : grupoAtual()?.animais ?? null, categoria: cat, nome: f.nome.value.trim() || null, vale_desde: f.vale_desde.value, modo,
+      animal: entrada, limites,
+      exigencia: Object.fromEntries(GUARDAR_EXIGENCIA.filter((k) => exigencia[k] !== undefined).map((k) => [k, exigencia[k]])),
+      oferta: d.oferta,
+      conferencia: d.conferencia.map(({ nome, unidade, oferta, alvo, minimo, tipo, ok }) => ({ nome, unidade, oferta, alvo, minimo, tipo, ok })),
+      atende: d.atende,
+      leite_previsto_kg: leitePrevisto == null ? null : Math.round(leitePrevisto * 10) / 10,
+      ganho_previsto_kg: ganhoPrevisto == null ? null : Math.round(ganhoPrevisto * 100) / 100,
+      preco_leite: cat === "lactacao" ? precoLeite : null,
+      valor_ganho: cat === "novilha" ? valorGanho : null,
+      observacoes: f.observacoes.value.trim() || null,
+      itens,
+    },
+  };
+  desenharResultado();
+});
+
+function desenharResultado() {
+  const { d, lote: l, leitePrevisto, ganhoPrevisto, semPreco, modo, cat, precoLeite, valorGanho } = calculo;
+  const animais = l ? l.animais : null;
+  const itens = d.itens.filter((it) => it.kgMs > 0.0005);
+  const linhas = itens.map((it) => `<tr><td>${escapar(it.alimento.nome)}</td><td>${n(it.kgMn, 2)}</td><td>${n(it.kgMs, 2)}</td>
+      <td>${n(it.pctMs, 1)}%</td>${animais ? `<td>${n(it.kgMn * animais, 1)}</td>` : ""}<td>${semPreco.includes(it.alimento.nome) ? "-" : n(it.custoDia, 2)}</td></tr>`).join("");
+  const totalMn = itens.reduce((s, it) => s + it.kgMn, 0);
+  const tabela = `<table><thead><tr><th>Alimento</th><th>kg MN</th><th>kg MS</th><th>% MS</th>${animais ? "<th>kg MN do lote</th>" : ""}<th>R$/dia</th></tr></thead>
+    <tbody>${linhas}</tbody><tfoot><tr><td>Total</td><td>${n(totalMn, 2)}</td><td>${n(d.oferta.msKg, 2)}</td><td>100%</td>
+    ${animais ? `<td>${n(totalMn * animais, 1)}</td>` : ""}<td>${semPreco.length ? "-" : n(d.custoDia, 2)}</td></tr></tfoot></table>`;
+  const conf = `<table><thead><tr><th>Item</th><th>Exigência ou limite</th><th>Dieta</th><th></th></tr></thead><tbody>${d.conferencia.map((c) => {
+    const alvo = c.tipo === "faixa" ? `${n(c.minimo, c.casas)} a ${n(c.alvo, c.casas)} ${c.unidade}`
+      : `${c.tipo === "min" ? "mín." : "máx."} ${n(c.alvo, c.casas)} ${c.unidade}`;
+    return `<tr><td>${escapar(c.nome)}</td><td>${alvo}</td><td>${n(c.oferta, c.casas)} ${c.unidade}</td><td>${c.ok ? "ok" : "<b class=\"negativo\">❌</b>"}</td></tr>`;
+  }).join("")}</tbody></table>`;
+  const nums = [];
+  if (leitePrevisto != null) nums.push(`🥛 Leite ${modo === "formulada" ? "de maior sobra" : "informado"}: <b>${n(leitePrevisto, 1)} kg</b> (${n(leitePrevisto / KG_POR_LITRO, 1)} L)`);
+  if (ganhoPrevisto != null) nums.push(`📈 Ganho: <b>${n(ganhoPrevisto, 2)} kg/dia</b>`);
+  if (!semPreco.length) {
+    nums.push(`💲 Custo: <b>${reais(d.custoDia)}</b> por animal/dia${animais ? ` · ${reais(d.custoDia * animais)} o lote` : ""}`);
+    if (cat === "lactacao" && leitePrevisto) {
+      const litros = leitePrevisto / KG_POR_LITRO;
+      nums.push(`${reais(d.custoDia / litros, 3)} de alimento por litro`);
+      if (precoLeite) nums.push(`sobra ${reais(litros * precoLeite - d.custoDia)} por vaca/dia (leite − dieta)`);
+    }
+    if (cat === "novilha" && ganhoPrevisto && valorGanho) nums.push(`sobra ${reais(ganhoPrevisto * valorGanho - d.custoDia)} por novilha/dia`);
+  } else {
+    nums.push(`<span class="animal-alerta">💲 Sem preço: ${semPreco.map(escapar).join(", ")} (a dieta fica sem custo).</span>`);
+  }
+  const falhas = d.conferencia.filter((c) => !c.ok).map((c) => c.nome);
+  $("dietaResultado").innerHTML = `<div class="pastos-form">
+      <strong>${d.atende ? "✅ Atende a exigência e os limites" : `⚠️ Não atende: ${falhas.map(escapar).join(", ")}`}</strong>
+      <p class="animal-cat">${nums.join(" · ")}</p>
+      <p class="animal-cat"><b>Dieta por animal por dia</b> (MN = como vai ao cocho)</p>
+      <div class="tabela-rolar">${tabela}</div>
+      <details class="pastos-mais"><summary>Conferência com a exigência</summary><div class="tabela-rolar">${conf}</div></details>
+      ${calculo.precoNovo.length ? `<p class="animal-alerta">💲 Ao salvar, vira o preço cadastrado desde ${dataBr(calculo.dados.vale_desde)}: ${calculo.precoNovo.map(escapar).join(", ")}.</p>` : ""}
+      ${l?.dieta_em_uso ? `<p class="animal-cat">A dieta nº ${l.dieta_em_uso} do lote fecha em ${dataBr(calculo.dados.vale_desde)}.</p>` : ""}
+      <div class="san-botoes">
+        <button type="button" class="primario" data-dieta="salvar">💾 Salvar esta dieta</button>
+        ${modo === "formulada" ? `<button type="button" class="link" data-dieta="ajustar">Ajustar os kg à mão</button>` : ""}
+      </div></div>`;
+  $("dietaResultado").hidden = false;
+  $("dietaResultado").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+$("dietaResultado").addEventListener("click", umDeCadaVez(async (e) => {
+  const acao = e.target.dataset?.dieta;
+  if (!acao || !calculo) return;
+  if (acao === "ajustar") {
+    // passa para "informar" com os kg calculados, para mexer à mão
+    const kg = Object.fromEntries(calculo.d.itens.filter((it) => it.kgMs > 0.0005).map((it) => [Number(it.alimento.id), Math.round(it.kgMn * 100) / 100]));
+    const marcados = [...formDieta.querySelectorAll("input[name=usar]:checked")].map((c) => Number(c.value));
+    const precos = Object.fromEntries([...formDieta.querySelectorAll("[data-preco]")].map((i) => [i.dataset.preco, i.value]));
+    formDieta.querySelector("input[name=modo][value=informada]").checked = true;
+    desenharListaDieta(marcados, kg);
+    for (const [id, v] of Object.entries(precos)) {
+      const campo = formDieta.querySelector(`[data-preco="${id}"]`);
+      if (campo) campo.value = v;
+    }
+    invalidar();
+    $("dietaAlimentos").scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
+  }
+  const { dados, lote: l } = calculo;
+  const quem = l ? `lote ${l.nome}` : { lactacao: "vacas em lactação", seca: "vacas secas", novilha: "novilhas" }[dados.categoria];
+  if (l?.dieta_em_uso && !confirm(`Salvar a dieta do ${quem}? A dieta nº ${l.dieta_em_uso} deixa de valer em ${dataBr(dados.vale_desde)}.`)) return;
+  await lancar(ctx.fazenda(), "dieta_salvar", dados, `🥗 Dieta ${dados.nome ? `"${dados.nome}" ` : ""}do ${quem} desde ${dataBr(dados.vale_desde)}`);
+  fecharDieta();
+  await depois("okDieta");
 }));
