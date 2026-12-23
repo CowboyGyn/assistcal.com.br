@@ -14,6 +14,7 @@ import { ligarPastos, desenharPastos, esconderPastos } from "./pastos.js";
 import { desenharRelatorios, esconderRelatorios } from "./relatorios.js";
 import { ligarInventario, desenharInventario, esconderInventario } from "./inventario.js";
 import { ligarDietas, desenharDietas, esconderDietas } from "./dietas.js";
+import { ligarRecolher, irPara } from "./recolher.js";
 
 const CHAVE_PERFIL = "minha-fazenda:perfil"; // { nome, fazendas: [{id, nome}], em }
 const CHAVE_ESCOLHIDA = "minha-fazenda:fazenda"; // id da fazenda escolhida
@@ -1319,7 +1320,7 @@ $("manejoListas").addEventListener("click", (e) => {
   $("rebanhoBusca").value = "";
   fichaAberta = id;
   desenharListaRebanho();
-  document.querySelector(`[data-animal="${id}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  irPara(document.querySelector(`[data-animal="${id}"]`), { block: "start", behavior: "smooth" });
 });
 $("rebanhoLista").addEventListener("click", (e) => {
   const id = e.target.dataset?.ficha;
@@ -1428,6 +1429,7 @@ ligarInventario({
 });
 
 // Dietas (script 83) moram em dietas.js.
+ligarRecolher();
 ligarDietas({
   fazenda: () => fazendaDoRebanho,
   depoisDeLancar: async () => {

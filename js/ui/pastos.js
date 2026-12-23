@@ -9,6 +9,7 @@
 //   lotação e os avisos na hora; o banco confere de novo e devolve os alertas.
 // Tudo entra na fila (sincronizar.lancar) e sobe pelo executar_app: funciona sem internet.
 // O que ainda está na fila aparece com ⏳ (piquete/lote novo só pode ser usado depois de subir).
+import { irPara } from "./recolher.js";
 import { $, escapar, numero } from "./comum.js";
 import { umDeCadaVez } from "../fazenda/trava.js";
 import { lancar } from "../fazenda/sincronizar.js";
@@ -233,7 +234,7 @@ $("pastosMapa").addEventListener("click", (e) => {
   if (!id) return;
   const item = $(`pq-${id}`);
   if (!item) return;
-  item.scrollIntoView({ behavior: "smooth", block: "center" });
+  irPara(item, { behavior: "smooth", block: "center" });
   item.classList.add("destaque");
   setTimeout(() => item.classList.remove("destaque"), 2000);
 });
@@ -339,7 +340,7 @@ function abrirPiquete(p) {
   desenharCerca();
   formPiquete.hidden = false;
   $("btnNovoPiquete").hidden = true;
-  formPiquete.scrollIntoView({ behavior: "smooth", block: "start" });
+  irPara(formPiquete, { behavior: "smooth", block: "start" });
 }
 
 function fecharPiquete() {
@@ -606,7 +607,7 @@ function abrirPastejo(tipo, { piquete: piqueteId = null, lote: loteId = null, pa
   $("erroPastejo").hidden = true;
   desenharPrevia();
   formPastejo.hidden = false;
-  formPastejo.scrollIntoView({ behavior: "smooth", block: "start" });
+  irPara(formPastejo, { behavior: "smooth", block: "start" });
 }
 
 function fecharPastejo() {
@@ -822,7 +823,7 @@ function abrirLote(l) {
   $("tituloLote").textContent = l ? `Corrigir o lote ${l.nome}` : "Novo lote";
   $("erroLote").hidden = true;
   formLote.hidden = false;
-  formLote.scrollIntoView({ behavior: "smooth", block: "start" });
+  irPara(formLote, { behavior: "smooth", block: "start" });
 }
 $("btnNovoLote").addEventListener("click", () => abrirLote(null));
 $("btnCancelarLote").addEventListener("click", () => (formLote.hidden = true));
@@ -885,7 +886,7 @@ function abrirMover(destino) {
   desenharMover();
   formMover.hidden = false;
   $("btnMoverAnimais").hidden = true;
-  formMover.scrollIntoView({ behavior: "smooth", block: "start" });
+  irPara(formMover, { behavior: "smooth", block: "start" });
 }
 
 function fecharMover() {

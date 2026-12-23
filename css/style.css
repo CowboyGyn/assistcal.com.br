@@ -893,3 +893,11 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 #fazendaInventario > * { min-width: 0; }
 .inv-fotos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 0.9rem; }
 #invCampos.inv-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; }
+
+/* Minha Fazenda: cartões que se recolhem (tocar no título) */
+.cartao-abrir { cursor: pointer; user-select: none; display: flex; align-items: center; gap: .35rem; }
+.cartao > .cartao-abrir { width: 100%; }
+.cartao-abrir::before { content: "▾"; display: inline-block; width: 1em; opacity: .7; }
+.cartao.recolhido .cartao-abrir::before { content: "▸"; }
+.cartao.recolhido > :not(:first-child) { display: none !important; }
+.recolher-todos { display: flex; justify-content: flex-end; gap: 1rem; margin: .25rem 0 .5rem; }
