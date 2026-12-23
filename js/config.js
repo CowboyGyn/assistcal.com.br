@@ -15,14 +15,17 @@ export const TERMOS_FAZENDA_VERSAO = "1.0";
 export const DIAS_SESSAO = 30;
 
 // Endereço público do app, usado no convite pelo WhatsApp e no aviso de mudança de endereço.
-export const APP_URL = "https://cowboygyn.github.io/assist-cal/";
+export const APP_URL = "https://assistcal.com.br/";
 
-// O mesmo código é publicado nos dois endereços. No antigo (/ateg-cal/) o app funciona igual, mas
-// mostra o aviso de mudança. Login e cálculos guardados são do domínio e valem nos dois (no Android).
-export const ENDERECO_ANTIGO = (globalThis.location?.pathname ?? "").startsWith("/ateg-cal/");
+// O mesmo código é publicado no endereço novo e nos antigos (cowboygyn.github.io/assist-cal/ e
+// /ateg-cal/). Nos antigos o app funciona igual, mas mostra o aviso de mudança com o botão que
+// leva os dados (js/migrar.js): cada endereço tem o próprio armazenamento.
+export const ENDERECO_ANTIGO = (globalThis.location?.hostname ?? "") === "cowboygyn.github.io";
 
-// Prefixo do cache do service worker e da versão enviada à aba Uso: separa os dois endereços.
-export const PREFIXO_VERSAO = ENDERECO_ANTIGO ? "ateg-cal" : "assist-cal";
+// Prefixo da versão enviada à aba Uso: separa os endereços.
+const CAMINHO = globalThis.location?.pathname ?? "";
+export const PREFIXO_VERSAO = CAMINHO.startsWith("/ateg-cal/") ? "ateg-cal"
+  : ENDERECO_ANTIGO ? "assist-cal" : "assistcal";
 
 // WhatsApp que recebe os pedidos de "Esqueci a senha".
 export const WHATSAPP_SUPORTE = "5562991176151";

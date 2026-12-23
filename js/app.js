@@ -1,5 +1,8 @@
 // Ponto de entrada: rotas por hash, indicador de conexão e service worker.
 // Cada módulo cuida do seu formulário e resultado.
+// antes de tudo: dados que vieram do endereço antigo (os módulos leem o armazenamento ao carregar)
+import { trouxeDados } from "./migrar-receber.js";
+import { montarPacote, CHAVE_LEVOU } from "./migrar.js";
 import { $ } from "./ui/comum.js";
 import { ligarTema } from "./tema.js";
 import { TERMOS_VERSAO, APP_URL, ENDERECO_ANTIGO } from "./config.js";
@@ -123,41 +126,40 @@ $("btnRecusar").addEventListener("click", () => {
   navegar();
 });
 
-// ---------- Mudança de endereço (/ateg-cal/ → /assist-cal/) ----------
+// ---------- Mudança de endereço (cowboygyn.github.io → assistcal.com.br) ----------
+// Cada endereço tem o próprio armazenamento: o botão do aviso abre o endereço novo levando os
+// dados da calculadora no link (js/migrar.js) e deixa a marca de que já levou.
 
-// O app novo instalado deixa esta marca no aparelho; o antigo a lê (mesmo domínio, no Android).
-const CHAVE_INSTALOU_NOVO = "ateg-cal:instalou-endereco-novo";
-
-function marcarInstalouNovo() {
+function levouDados() {
   try {
-    localStorage.setItem(CHAVE_INSTALOU_NOVO, new Date().toISOString());
-  } catch {
-    // sem armazenamento: o aviso no endereço antigo continua pedindo a instalação
-  }
-}
-
-function instalouNovo() {
-  try {
-    return !!localStorage.getItem(CHAVE_INSTALOU_NOVO);
+    return !!localStorage.getItem(CHAVE_LEVOU);
   } catch {
     return false;
   }
 }
 
-if (!ENDERECO_ANTIGO) {
-  if (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true) marcarInstalouNovo();
-  window.addEventListener("appinstalled", marcarInstalouNovo);
-}
-
 $("btnNovoEndereco").href = APP_URL;
+$("btnNovoEndereco").addEventListener("click", () => {
+  if (!ENDERECO_ANTIGO) return;
+  try {
+    // monta na hora do toque: leva os números mais recentes
+    $("btnNovoEndereco").href = APP_URL + montarPacote(localStorage);
+    localStorage.setItem(CHAVE_LEVOU, new Date().toISOString());
+  } catch {
+    // sem armazenamento: abre o endereço novo sem os dados (entra de novo com celular e senha)
+  }
+  setTimeout(() => mostrarMudanca("tela-inicio"), 500);
+});
 
 // Só no endereço antigo, na tela inicial e no login (quem chega pelo link antigo também vê).
 function mostrarMudanca(tela) {
   $("avisoMudanca").hidden = !ENDERECO_ANTIGO || !["tela-inicio", "tela-login"].includes(tela);
-  const feito = instalouNovo();
+  const feito = levouDados();
   $("mudancaPendente").hidden = feito;
   $("mudancaFeita").hidden = !feito;
-  $("btnNovoEndereco").textContent = feito ? "Abrir o app novo" : "Abrir o endereço novo";
+  $("btnNovoEndereco").textContent = feito ? "Levar meus dados de novo" : "Levar meus dados para o endereço novo";
+  // no endereço novo, uma vez: os dados do antigo chegaram
+  $("avisoMigrou").hidden = !(trouxeDados > 0 && tela === "tela-inicio");
 }
 
 // ---------- Usuário ----------
