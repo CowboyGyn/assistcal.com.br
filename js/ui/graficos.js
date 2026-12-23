@@ -179,7 +179,7 @@ export function graficoLinha(caixa, { pontos, fmtY, rotulo, aoClicar }) {
 
 // Colunas (uma por item, na ordem). pontos = [{rotulo, y, dica: [linhas]}]; datas no rótulo = "AAAA-MM-DD"
 export function graficoColunas(caixa, { pontos, fmtY, rotulo, datas = false, aoClicar, inteiro = false, topoMinimo = 0 }) {
-  if (!pontos.length) return vazio(caixa);
+  if (!pontos.length || pontos.every((p) => p.y == null)) return vazio(caixa); // nenhum valor: não desenha eixo vazio
   const duasLinhas = !datas && pontos.some((p) => String(p.rotulo).includes("\n"));
   const m = moldura(caixa, { maxY: Math.max(topoMinimo, ...pontos.map((p) => p.y || 0)), minY: Math.min(0, ...pontos.map((p) => p.y || 0)),
     fmtY, rotulo, inteiro, baixo: duasLinhas ? 44 : M.baixo });

@@ -21,6 +21,7 @@ import { ligarAnaliseLeite, desenharAnaliseLeite, esconderAnaliseLeite } from ".
 import { ligarAnaliseRepro, desenharAnaliseRepro, esconderAnaliseRepro } from "./reproanalise.js";
 import { ligarAnaliseRecria, desenharAnaliseRecria, esconderAnaliseRecria } from "./recriaanalise.js";
 import { ligarAnaliseFinanceira, desenharAnaliseFinanceira, esconderAnaliseFinanceira } from "./financeanalise.js";
+import { ligarAnalisePastos, desenharAnalisePastos, esconderAnalisePastos } from "./pastosanalise.js";
 import { ligarCentros, desenharCentros } from "./centros.js";
 
 const CHAVE_PERFIL = "minha-fazenda:perfil"; // { nome, fazendas: [{id, nome}], em }
@@ -306,6 +307,7 @@ async function carregarRebanho(fazenda) {
     esconderAnaliseRepro();
     esconderAnaliseRecria();
     esconderAnaliseFinanceira();
+    esconderAnalisePastos();
     esconderRelatorios();
     esconderInventario();
     esconderDietas();
@@ -372,6 +374,7 @@ async function desenharTudo(fazenda) {
   desenharRebanho(rebanho);
   desenharManejo(manejo);
   await desenharPastos(pastos, rebanho);
+  desenharAnalisePastos(pastos);
   await desenharDietas(dietas);
   await desenharControleLeite();
   if (rebanho) desenharAnaliseLeite(historico || null, rebanho);
@@ -1712,6 +1715,7 @@ ligarAnaliseLeite({ hoje: hojeIso, rotulo, dataBr, numBr, quando });
 ligarAnaliseRepro({ hoje: hojeIso, rotulo, dataBr, numBr, quando, categorias: CATEGORIAS });
 ligarAnaliseRecria({ hoje: hojeIso, rotulo, dataBr, numBr, quando, categorias: CATEGORIAS, ordem: ORDEM });
 ligarAnaliseFinanceira({ hoje: hojeIso, numBr, quando, brl });
+ligarAnalisePastos({ hoje: hojeIso, numBr, dataBr, quando });
 ligarPlanilhaLeite({
   fazenda: () => fazendaDoRebanho,
   vacas: () => vacasEmLactacao,

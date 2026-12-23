@@ -1578,6 +1578,27 @@
           </form>
           <p id="okPastos" class="aviso ok" hidden></p>
         </div>
+        <div id="fazendaPastosAnalise" class="cartao" hidden>
+          <strong>🌿 Análise dos pastos</strong>
+          <p id="pastosAnSituacao" class="login-texto"></p>
+          <div id="pastosAnNumeros"></div>
+          <p class="animal-cat">Clique numa situação, num mês ou num piquete para ver só ele nos números e no resto do cartão; clique de novo para voltar.</p>
+          <div id="pastosAnFiltro" class="analise-filtro" hidden>
+            <span id="pastosAnFiltroTexto"></span>
+            <button type="button" id="btnPastosAnLimpar" class="secundario">✕ Limpar filtro</button>
+          </div>
+          <div class="analise-grade">
+            <section><h4 class="analise-titulo">Piquetes por situação hoje</h4><div id="graficoPastosEstado"></div></section>
+            <section><h4 class="analise-titulo">Taxa de lotação média por mês (UA/ha)</h4><div id="graficoPastosLotacao"></div></section>
+            <section><h4 class="analise-titulo">Dias de ocupação por pastejo (média por piquete)</h4><div id="graficoPastosOcupacao"></div></section>
+            <section><h4 class="analise-titulo">Dias de descanso entre pastejos (média por piquete)</h4><div id="graficoPastosDescanso"></div></section>
+            <section><h4 class="analise-titulo">Nitrogênio aplicado em 12 meses (kg/ha)</h4><div id="graficoPastosN"></div></section>
+          </div>
+          <details class="relat-colunas">
+            <summary>Ver os pastejos em tabela</summary>
+            <div id="pastosAnTabela"></div>
+          </details>
+        </div>
         <div id="fazendaSolo" class="cartao" hidden>
           <strong>🧪 Adubação e solo</strong>
           <p class="login-texto">Adubo, calcário e análise de solo de cada piquete. A dose é sempre em kg do produto por hectare.</p>
