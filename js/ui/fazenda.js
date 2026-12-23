@@ -17,6 +17,7 @@ import { ligarDietas, desenharDietas, esconderDietas } from "./dietas.js";
 import { ligarRecolher, irPara } from "./recolher.js";
 import { ligarComputador } from "./computador.js";
 import { ligarPlanilhaLeite, desenharPlanilhaLeite } from "./leiteplanilha.js";
+import { ligarAnaliseLeite, desenharAnaliseLeite, esconderAnaliseLeite } from "./leiteanalise.js";
 import { ligarCentros, desenharCentros } from "./centros.js";
 
 const CHAVE_PERFIL = "minha-fazenda:perfil"; // { nome, fazendas: [{id, nome}], em }
@@ -298,6 +299,7 @@ async function carregarRebanho(fazenda) {
   $("localMensagem").innerHTML = "";
   if (!fazenda) {
     esconderPastos();
+    esconderAnaliseLeite();
     esconderRelatorios();
     esconderInventario();
     esconderDietas();
@@ -366,6 +368,7 @@ async function desenharTudo(fazenda) {
   await desenharPastos(pastos, rebanho);
   await desenharDietas(dietas);
   await desenharControleLeite();
+  if (rebanho) desenharAnaliseLeite(historico || null, rebanho);
   preencherVacas(rebanho);
   await desenharPlanilhaLeite();
   preencherEvento(rebanho, cadastros);
@@ -1696,6 +1699,7 @@ ligarCentros({
   },
 });
 
+ligarAnaliseLeite({ hoje: hojeIso, rotulo, dataBr, numBr, quando });
 ligarPlanilhaLeite({
   fazenda: () => fazendaDoRebanho,
   vacas: () => vacasEmLactacao,

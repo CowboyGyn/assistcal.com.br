@@ -1173,6 +1173,36 @@
           <p id="okLeiteLote" class="aviso ok" hidden></p>
           <button type="button" id="btnLeiteLote" class="primario">Lançar</button>
         </div>
+        <div id="fazendaLeiteAnalise" class="cartao" hidden>
+          <strong>📈 Análise do leite</strong>
+          <p id="analiseLeiteSituacao" class="login-texto"></p>
+          <label class="campo">
+            <span>Período</span>
+            <select id="analiseLeitePeriodo">
+              <option value="1">Último mês</option>
+              <option value="3">Últimos 3 meses</option>
+              <option value="6" selected>Últimos 6 meses</option>
+              <option value="12">Últimos 12 meses</option>
+            </select>
+          </label>
+          <div id="analiseLeiteNumeros"></div>
+          <p class="animal-cat">Clique num dia, numa vaca (ponto) ou numa faixa de DEL para ver só ela no resto do cartão; clique de novo para voltar.</p>
+          <div id="analiseLeiteFiltro" class="analise-filtro" hidden>
+            <span id="analiseLeiteFiltroTexto"></span>
+            <button type="button" id="btnAnaliseLeiteLimpar" class="secundario">✕ Limpar filtro</button>
+          </div>
+          <div class="analise-grade">
+            <section><h4 class="analise-titulo">Litros por vaca em cada controle</h4><div id="graficoMediaVaca"></div></section>
+            <section><h4 class="analise-titulo">Total de litros em cada controle</h4><div id="graficoTotalDia"></div></section>
+            <section><h4 class="analise-titulo">Litros × dias em lactação (última pesagem de cada vaca)</h4><div id="graficoDel"></div></section>
+            <section><h4 class="analise-titulo">Litros por vaca em cada faixa de DEL</h4><div id="graficoFaixas"></div></section>
+          </div>
+          <div id="analiseLeiteQuedas"></div>
+          <details class="relat-colunas">
+            <summary>Ver os números em tabela</summary>
+            <div id="analiseLeiteTabela" class="analise-tabelas"></div>
+          </details>
+        </div>
         <div id="fazendaLeite" class="cartao" hidden>
           <strong>📊 Controle leiteiro</strong>
           <label class="campo">
