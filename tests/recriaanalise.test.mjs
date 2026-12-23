@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lerPeso, pesagensDoHistorico, ultimoPeso, idadeMeses, porCategoria, nascimentosPorMes, curvaRecria, gmdPorCategoria, abaixoDaMeta }
+import { lerPeso, pesagensDoHistorico, ultimoPeso, idadeMeses, porCategoria, nascimentosPorMes, curvaRecria, gmdPorCategoria, abaixoDaMeta, numerosRecria }
   from "../js/fazenda/recriaanalise.js";
 
 test("lê o texto do peso do histórico", () => {
@@ -56,4 +56,11 @@ test("abaixo da meta: novilha com 14 meses ou mais e menos de 55% do adulto", ()
   assert.equal(abaixoDaMeta(animais[0], u.get(1), "2026-10-23"), false); // 13 meses: ainda não
   assert.equal(abaixoDaMeta(animais[1], u.get(2), "2026-12-23"), false); // bezerra
   assert.equal(abaixoDaMeta(animais[0], { pct: 60 }, "2026-12-23"), false);
+});
+
+test("números do alto com filtro", () => {
+  const p = pesagensDoHistorico(eventos);
+  assert.deepEqual(numerosRecria(animais.slice(0, 2), p, "2026-12-23"),
+    { animais: 2, idadeMedia: 10.5, comPeso: 2, recria: 2, pctAdulto: 33, gmd: 0.45, pesagensGmd: 2, abaixoMeta: 1 });
+  assert.equal(numerosRecria([], p, "2026-12-23").pctAdulto, null);
 });

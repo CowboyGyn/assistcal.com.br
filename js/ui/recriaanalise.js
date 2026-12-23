@@ -4,7 +4,7 @@
 // clicar numa categoria, num mês de nascimento ou num animal filtra o resto do cartão.
 import { $, escapar } from "./comum.js";
 import { ultimosMeses } from "../fazenda/reproanalise.js";
-import { pesagensDoHistorico, ultimoPeso, idadeMeses, porCategoria, nascimentosPorMes, curvaRecria, gmdPorCategoria, abaixoDaMeta,
+import { pesagensDoHistorico, ultimoPeso, idadeMeses, porCategoria, nascimentosPorMes, curvaRecria, gmdPorCategoria, abaixoDaMeta, numerosRecria,
   CRESCENDO, META_COBERTURA, MESES_META } from "../fazenda/recriaanalise.js";
 import { graficoColunas, graficoPontos } from "./graficos.js";
 
@@ -67,20 +67,6 @@ function desenhar() {
   const cat = (c) => ctx.categorias[c] || c;
   $("recriaSituacao").textContent = `Cópia de ${ctx.quando(historico.em)}. Animais ativos hoje; o que ainda está na fila entra depois de sincronizar.`;
 
-  // números do painel (os mesmos do 🐄 Rebanho; não mudam com o filtro)
-  const p = rebanho.valor.painel || {};
-  const rb = p.rebanho || {}, rc = p.recria || {}, rp = p.reproducao || {}, sd = p.saidas_12m || {};
-  const saidas = Object.values(sd.por_situacao || {}).reduce((s, n) => s + n, 0);
-  const caixas = [
-    [rb.ativos ?? "-", "animais ativos"],
-    [rc.bezerros_sem_desmama ?? "-", "bezerros passando da idade da desmama"],
-    [rc.novilhas_abaixo_meta ?? "-", `novilhas abaixo da meta de ${META_COBERTURA}% do adulto (${rc.novilhas_pesadas ?? 0} pesadas)`],
-    [rc.gmd_medio_90d == null ? "-" : `${ctx.numBr(rc.gmd_medio_90d, 3)} kg`, `ganho por dia (GMD), 90 dias (${rc.animais_gmd ?? 0} animais)`],
-    [rp.idade_1o_parto_meses == null ? "-" : `${ctx.numBr(rp.idade_1o_parto_meses)} meses`, `idade ao 1º parto (${rp.primeiros_partos ?? 0} partos; meta 24)`],
-    [saidas, "saídas em 12 meses"],
-    [sd.mortes_menos_12m ?? 0, "mortes de animais com menos de 12 meses (12 meses)"],
-  ];
-  $("recriaNumeros").innerHTML = `<p class="animal-cat">Estes números não mudam com o filtro (são os do painel do rebanho).</p><div class="rebanho-numeros">${caixas.map(([n, t]) => `<div><b>${escapar(n)}</b><span>${escapar(t)}</span></div>`).join("")}</div>`;
 
   // o filtro escolhe um grupo de ANIMAIS
   const meses = ultimosMeses(hoje, 12);
@@ -96,6 +82,33 @@ function desenhar() {
     : nome(selecao.a);
   $("recriaFiltro").hidden = !selecao;
   $("recriaFiltroTexto").textContent = selecao ? `🔎 Mostrando só: ${texto}` : "";
+
+  // números do alto: sem filtro, os do painel do banco; com filtro, calculados no aparelho para os animais escolhidos
+  const p = rebanho.valor.painel || {};
+  const rb = p.rebanho || {}, rc = p.recria || {}, rp = p.reproducao || {}, sd = p.saidas_12m || {};
+  const saidas = Object.values(sd.por_situacao || {}).reduce((s, n) => s + n, 0);
+  const caixas = [
+    [rb.ativos ?? "-", "animais ativos"],
+    [rc.bezerros_sem_desmama ?? "-", "bezerros passando da idade da desmama"],
+    [rc.novilhas_abaixo_meta ?? "-", `novilhas abaixo da meta de ${META_COBERTURA}% do adulto (${rc.novilhas_pesadas ?? 0} pesadas)`],
+    [rc.gmd_medio_90d == null ? "-" : `${ctx.numBr(rc.gmd_medio_90d, 3)} kg`, `ganho por dia (GMD), 90 dias (${rc.animais_gmd ?? 0} animais)`],
+    [rp.idade_1o_parto_meses == null ? "-" : `${ctx.numBr(rp.idade_1o_parto_meses)} meses`, `idade ao 1º parto (${rp.primeiros_partos ?? 0} partos; meta 24)`],
+    [saidas, "saídas em 12 meses"],
+    [sd.mortes_menos_12m ?? 0, "mortes de animais com menos de 12 meses (12 meses)"],
+  ];
+  if (selecao) {
+    const n = numerosRecria(animaisF, pesagens, hoje);
+    caixas.length = 0;
+    caixas.push(
+      [n.animais, "animais"],
+      [n.idadeMedia == null ? "-" : `${ctx.numBr(n.idadeMedia)} meses`, "idade média"],
+      [`${n.comPeso} de ${n.animais}`, "com peso registrado"],
+      [n.pctAdulto == null ? "-" : `${n.pctAdulto}%`, `do peso adulto, média da recria (${n.recria} fêmea(s) na recria)`],
+      [n.gmd == null ? "-" : `${ctx.numBr(n.gmd, 3)} kg`, `ganho por dia (GMD), 90 dias (${n.pesagensGmd} pesagem(ns))`],
+      [n.abaixoMeta, `novilhas abaixo da meta de ${META_COBERTURA}% do adulto`],
+    );
+  }
+  $("recriaNumeros").innerHTML = `<p class="animal-cat">${selecao ? `Números de: ${escapar(texto)}.` : "Números do painel do rebanho (todos os animais)."}</p><div class="rebanho-numeros">${caixas.map(([n, t]) => `<div><b>${escapar(n)}</b><span>${escapar(t)}</span></div>`).join("")}</div>`;
   const escolher = (nova) => {
     const igual = selecao && selecao.tipo === nova.tipo && selecao.c === nova.c && selecao.m === nova.m && selecao.a === nova.a;
     selecao = igual ? null : nova;

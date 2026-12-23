@@ -2,7 +2,7 @@
 // a partir da cópia do aparelho (funciona sem internet). Filtro cruzado igual ao da análise do leite:
 // clicar numa situação, mês, tipo de cobertura ou mês de parto filtra o resto do cartão.
 import { $, escapar } from "./comum.js";
-import { coberturasComResultado, porMes, porTipo, ultimosMeses, situacaoFemeas, partosPorMes, SITUACOES } from "../fazenda/reproanalise.js";
+import { coberturasComResultado, porMes, porTipo, ultimosMeses, situacaoFemeas, partosPorMes, numerosRepro, SITUACOES } from "../fazenda/reproanalise.js";
 import { graficoColunas } from "./graficos.js";
 
 let ctx = null;
@@ -57,19 +57,6 @@ function desenhar() {
   const nome = (id) => nomes.get(id) || `animal nº ${id}`;
   $("reproSituacao").textContent = `Cópia de ${ctx.quando(historico.em)}. Coberturas dos últimos 12 meses; o que ainda está na fila entra depois de sincronizar.`;
 
-  // números do painel (os mesmos do 🐄 Rebanho; não mudam com o filtro)
-  const r = rebanho.valor.painel?.reproducao || {};
-  const caixas = [
-    [r.vacas_prenhes ?? "-", `vacas prenhes${r.pct_vacas_prenhes != null ? ` (${ctx.numBr(r.pct_vacas_prenhes)}% das vacas)` : ""}`],
-    [r.novilhas_prenhes ?? "-", "novilhas prenhes"],
-    [pct(r.taxa_concepcao), `concepção no 1º DG, 12 meses (${r.diagnosticos_12m ?? 0} DG)`],
-    [r.iep_medio_dias == null ? "-" : `${r.iep_medio_dias} dias`, `intervalo entre partos (${r.iep_partos ?? 0} partos; meta 365 a 395)`],
-    [r.dg_pendente ?? "-", "cobertas sem DG há mais de 30 dias"],
-    [r.vazias_del_alto ?? "-", "vazias com DEL alto"],
-    [r.repetidoras ?? "-", "repetidoras (3+ coberturas)"],
-    [r.partos_30d ?? "-", "partos nos próximos 30 dias"],
-  ];
-  $("reproNumeros").innerHTML = `<p class="animal-cat">Estes números não mudam com o filtro (são os do painel do rebanho).</p><div class="rebanho-numeros">${caixas.map(([n, t]) => `<div><b>${escapar(n)}</b><span>${escapar(t)}</span></div>`).join("")}</div>`;
 
   // bases
   const meses = ultimosMeses(hoje, 12);
@@ -95,6 +82,35 @@ function desenhar() {
     : `partos previstos em ${mesCurto(selecao.m)}`;
   $("reproFiltro").hidden = !selecao;
   $("reproFiltroTexto").textContent = selecao ? `🔎 Mostrando só: ${texto}` : "";
+
+  // números do alto: sem filtro, os do painel do banco (os mesmos do 🐄 Rebanho); com filtro, calculados
+  // no aparelho para as fêmeas e coberturas escolhidas (como num BI)
+  const r = rebanho.valor.painel?.reproducao || {};
+  const caixas = [
+    [r.vacas_prenhes ?? "-", `vacas prenhes${r.pct_vacas_prenhes != null ? ` (${ctx.numBr(r.pct_vacas_prenhes)}% das vacas)` : ""}`],
+    [r.novilhas_prenhes ?? "-", "novilhas prenhes"],
+    [pct(r.taxa_concepcao), `concepção no 1º DG, 12 meses (${r.diagnosticos_12m ?? 0} DG)`],
+    [r.iep_medio_dias == null ? "-" : `${r.iep_medio_dias} dias`, `intervalo entre partos (${r.iep_partos ?? 0} partos; meta 365 a 395)`],
+    [r.dg_pendente ?? "-", "cobertas sem DG há mais de 30 dias"],
+    [r.vazias_del_alto ?? "-", "vazias com DEL alto"],
+    [r.repetidoras ?? "-", "repetidoras (3+ coberturas)"],
+    [r.partos_30d ?? "-", "partos nos próximos 30 dias"],
+  ];
+  if (selecao) {
+    const n = numerosRepro(femeasF, cob, hoje);
+    caixas.length = 0;
+    caixas.push(
+      [n.femeas, "fêmeas em idade de reprodução"],
+      [n.prenhes, "prenhes 🤰"],
+      [n.aguardando, "cobertas, sem DG"],
+      [n.vazias, "vazias"],
+      [n.coberturas, "coberturas (12 meses)"],
+      [pct(n.taxa), `concepção (${n.positivas} de ${n.comResultado} com resultado)`],
+      [n.partos30, "partos nos próximos 30 dias"],
+      [n.repetidoras, "repetidoras (3+ coberturas no ciclo)"],
+    );
+  }
+  $("reproNumeros").innerHTML = `<p class="animal-cat">${selecao ? `Números de: ${escapar(texto)}.` : "Números do painel do rebanho (todas as fêmeas)."}</p><div class="rebanho-numeros">${caixas.map(([n, t]) => `<div><b>${escapar(n)}</b><span>${escapar(t)}</span></div>`).join("")}</div>`;
   const escolher = (nova) => {
     const igual = selecao && selecao.tipo === nova.tipo && selecao.s === nova.s && selecao.m === nova.m && selecao.k === nova.k;
     selecao = igual ? null : nova;

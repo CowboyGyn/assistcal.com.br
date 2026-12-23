@@ -75,16 +75,6 @@ function desenhar() {
     (primeira ? `, a primeira em ${ctx.dataBr(primeira)}` : "") +
     `. Cópia de ${ctx.quando(historico.em)}; o que ainda está na fila entra depois de sincronizar.`;
 
-  // números do alto
-  const r = resumoLeite(todo, hoje);
-  const var30 = r.variacao == null ? "sem os 30 dias antes para comparar" : `${r.variacao >= 0 ? "▲" : "▼"} ${ctx.numBr(Math.abs(r.variacao))}% sobre os 30 dias antes`;
-  const caixas = [
-    [r.ultimo ? ctx.dataBr(r.ultimo.d) : "-", r.ultimo ? `último controle · ${r.ultimo.vacas} vaca(s)` : "nenhum controle ainda"],
-    [r.ultimo ? L(r.ultimo.total) : "-", "total do último controle"],
-    [r.ultimo ? L(r.ultimo.media) : "-", "por vaca no último controle"],
-    [r.atual == null ? "-" : L(r.atual), `por vaca, média 30 dias · ${var30}`],
-  ];
-  $("analiseLeiteNumeros").innerHTML = `<p class="animal-cat">Estes 4 números não mudam com o período nem com o filtro: são sempre o último controle e os últimos 30 dias.</p><div class="rebanho-numeros">${caixas.map(([n, t]) => `<div><b>${escapar(n)}</b><span>${escapar(t)}</span></div>`).join("")}</div>`;
 
   // FILTRO CRUZADO (como nos BIs): clicar num dia, numa vaca ou numa faixa de DEL filtra o resto do cartão.
   // O gráfico onde se clicou continua mostrando tudo, com o escolhido em destaque.
@@ -105,6 +95,22 @@ function desenhar() {
     : `vacas com DEL ${FAIXAS_DEL[selecao.i][2]}${selecao.d ? ` no controle de ${ctx.dataBr(selecao.d)}` : ""} (${selecao.vacas.size})`;
   $("analiseLeiteFiltro").hidden = !selecao;
   $("analiseLeiteFiltroTexto").textContent = selecao ? `🔎 Mostrando só: ${textoFiltro}` : "";
+
+  // números do alto: seguem o filtro, como num BI (as pesagens do ano inteiro da vaca, do dia ou da faixa)
+  const naSelecao = !selecao ? () => true
+    : selecao.tipo === "dia" ? (x) => x.d === selecao.d
+    : selecao.tipo === "vaca" ? (x) => x.a === selecao.a
+    : (x) => selecao.vacas.has(x.a) && (!selecao.d || x.d === selecao.d);
+  const r = resumoLeite(todo.filter(naSelecao), hoje);
+  const var30 = r.variacao == null ? "sem os 30 dias antes para comparar" : `${r.variacao >= 0 ? "▲" : "▼"} ${ctx.numBr(Math.abs(r.variacao))}% sobre os 30 dias antes`;
+  const ctl = selecao?.tipo === "dia" ? "controle" : "último controle";
+  const caixas = [
+    [r.ultimo ? ctx.dataBr(r.ultimo.d) : "-", r.ultimo ? `${ctl} · ${r.ultimo.vacas} vaca(s)` : "nenhum controle ainda"],
+    [r.ultimo ? L(r.ultimo.total) : "-", `total do ${ctl}`],
+    [r.ultimo ? L(r.ultimo.media) : "-", `por vaca no ${ctl}`],
+    [r.atual == null ? "-" : L(r.atual), `por vaca, média 30 dias · ${var30}`],
+  ];
+  $("analiseLeiteNumeros").innerHTML = `<p class="animal-cat">${selecao ? `Números de: ${escapar(textoFiltro)}.` : "Último controle e últimos 30 dias do rebanho (não dependem do período)."}</p><div class="rebanho-numeros">${caixas.map(([n, t]) => `<div><b>${escapar(n)}</b><span>${escapar(t)}</span></div>`).join("")}</div>`;
   const escolher = (nova) => {
     const igual = selecao && nova && selecao.tipo === nova.tipo && (selecao.d || null) === (nova.d || null) && selecao.a === nova.a && selecao.i === nova.i;
     selecao = igual ? null : nova; // clicar de novo no mesmo = tira o filtro

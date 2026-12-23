@@ -107,4 +107,20 @@ export function partosPorMes(animais, hoje, n = 10) {
   return meses.map((m) => ({ mes: m, partos: animais.filter((a) => a.prenhe && a.previsao_parto?.slice(0, 7) === m).length }));
 }
 
+// Números do alto quando há filtro (calculados no aparelho com as fêmeas e coberturas escolhidas;
+// sem filtro o cartão mostra os do painel do banco). Repetidora = vazia/aguardando com 3+ coberturas no ciclo.
+export function numerosRepro(femeas, coberturas, hoje) {
+  const conta = (s) => femeas.filter((f) => f.situacao === s).length;
+  const ate30 = somarDias(hoje, 30);
+  return {
+    femeas: femeas.length,
+    prenhes: conta("prenhe"),
+    aguardando: conta("aguardando"),
+    vazias: conta("vazia"),
+    ...taxa(coberturas),
+    partos30: femeas.filter((f) => f.previsao && f.previsao >= hoje && f.previsao <= ate30).length,
+    repetidoras: femeas.filter((f) => f.situacao !== "prenhe" && f.coberturas >= 3).length,
+  };
+}
+
 export { somarDias };

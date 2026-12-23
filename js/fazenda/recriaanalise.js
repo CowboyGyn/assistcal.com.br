@@ -97,3 +97,25 @@ export function abaixoDaMeta(animal, ultimo, hoje) {
   if (!["novilha_recria", "novilha_apta"].includes(animal.categoria) || ultimo?.pct == null) return false;
   return idadeMeses(animal.data_nascimento, hoje) >= MESES_META && ultimo.pct < META_COBERTURA;
 }
+
+// Números do alto quando há filtro (calculados no aparelho para os animais escolhidos;
+// sem filtro o cartão mostra os do painel do banco)
+export function numerosRecria(animais, pesagens, hoje) {
+  const ids = new Set(animais.map((a) => a.animal_id));
+  const ultimos = ultimoPeso(pesagens.filter((p) => ids.has(p.a)));
+  const recria = animais.filter((a) => RECRIA.includes(a.categoria));
+  const pcts = recria.map((a) => ultimos.get(a.animal_id)?.pct).filter((v) => v != null);
+  const desde = somarDias(hoje, -90);
+  const gmds = pesagens.filter((p) => ids.has(p.a) && p.gmd != null && p.d >= desde).map((p) => p.gmd);
+  const media = (l, casas) => (l.length ? Math.round((l.reduce((s, v) => s + v, 0) / l.length) * 10 ** casas) / 10 ** casas : null);
+  return {
+    animais: animais.length,
+    idadeMedia: media(animais.map((a) => idadeMeses(a.data_nascimento, hoje)), 1),
+    comPeso: animais.filter((a) => ultimos.has(a.animal_id)).length,
+    recria: recria.length,
+    pctAdulto: media(pcts, 0),
+    gmd: media(gmds, 3),
+    pesagensGmd: gmds.length,
+    abaixoMeta: animais.filter((a) => abaixoDaMeta(a, ultimos.get(a.animal_id), hoje)).length,
+  };
+}

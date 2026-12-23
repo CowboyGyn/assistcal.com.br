@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tipoDaCobertura, coberturasComResultado, porMes, porTipo, ultimosMeses, situacaoFemeas, partosPorMes } from "../js/fazenda/reproanalise.js";
+import { numerosRepro, tipoDaCobertura, coberturasComResultado, porMes, porTipo, ultimosMeses, situacaoFemeas, partosPorMes } from "../js/fazenda/reproanalise.js";
 
 const eventos = [
   { a: 1, d: "2026-01-10", t: "parto", x: "🍼 2º parto" },
@@ -55,4 +55,16 @@ test("situação das fêmeas hoje", () => {
   const s = situacaoFemeas(animais, eventos, "2026-12-20");
   assert.deepEqual(s.map((x) => [x.a, x.situacao, x.del, x.coberturas]), [[1, "prenhe", 344, 2], [2, "vazia", 49, 0], [3, "aguardando", null, 1]]);
   assert.deepEqual(partosPorMes(animais, "2026-12-20", 3).map((m) => [m.mes, m.partos]), [["2026-12", 0], ["2027-01", 1], ["2027-02", 0]]);
+});
+
+test("números do alto com filtro", () => {
+  const femeas = [
+    { a: 1, situacao: "prenhe", coberturas: 1, previsao: "2027-01-10" },
+    { a: 2, situacao: "vazia", coberturas: 3, previsao: null },
+    { a: 3, situacao: "aguardando", coberturas: 1, previsao: null },
+    { a: 4, situacao: "prenhe", coberturas: 2, previsao: "2027-05-01" },
+  ];
+  const cob = [{ resultado: "positivo" }, { resultado: "negativo" }, { resultado: null }];
+  assert.deepEqual(numerosRepro(femeas, cob, "2026-12-23"),
+    { femeas: 4, prenhes: 2, aguardando: 1, vazias: 1, coberturas: 3, comResultado: 2, positivas: 1, taxa: 50, partos30: 1, repetidoras: 1 });
 });
