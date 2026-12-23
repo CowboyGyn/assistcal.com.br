@@ -15,6 +15,7 @@ import { desenharRelatorios, esconderRelatorios } from "./relatorios.js";
 import { ligarInventario, desenharInventario, esconderInventario } from "./inventario.js";
 import { ligarDietas, desenharDietas, esconderDietas } from "./dietas.js";
 import { ligarRecolher, irPara } from "./recolher.js";
+import { ligarComputador } from "./computador.js";
 
 const CHAVE_PERFIL = "minha-fazenda:perfil"; // { nome, fazendas: [{id, nome}], em }
 const CHAVE_ESCOLHIDA = "minha-fazenda:fazenda"; // id da fazenda escolhida
@@ -1430,6 +1431,7 @@ ligarInventario({
 
 // Dietas (script 83) moram em dietas.js.
 ligarRecolher();
+ligarComputador();
 ligarDietas({
   fazenda: () => fazendaDoRebanho,
   depoisDeLancar: async () => {

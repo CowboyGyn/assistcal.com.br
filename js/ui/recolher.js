@@ -56,6 +56,8 @@ export function abrirCartaoDe(el) {
 // abre o cartão e leva a tela até o elemento (atalhos de um cartão para outro)
 export function irPara(el, opcoes) {
   if (!el) return;
+  // no computador (js/ui/computador.js) o cartão pode estar noutra seção do fichário
+  el.closest(CARTAO)?.dispatchEvent(new CustomEvent("fazenda:mostrar", { bubbles: true }));
   abrirCartaoDe(el);
   el.scrollIntoView(opcoes);
 }
@@ -70,6 +72,7 @@ export function ligarRecolher() {
     titulo.tabIndex = 0;
     aplicar(cartao, abertos.has(cartao.id));
     const trocar = () => {
+      if (cartao.parentElement?.classList.contains("pc")) return; // no computador não recolhe
       marcar(cartao, cartao.classList.contains("recolhido"));
       guardar();
     };

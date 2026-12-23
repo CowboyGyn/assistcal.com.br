@@ -899,5 +899,32 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 .cartao > .cartao-abrir { width: 100%; }
 .cartao-abrir::before { content: "▾"; display: inline-block; width: 1em; opacity: .7; }
 .cartao.recolhido .cartao-abrir::before { content: "▸"; }
-.cartao.recolhido > :not(:first-child) { display: none !important; }
+#fazendaPainel:not(.pc) .cartao.recolhido > :not(:first-child) { display: none !important; }
 .recolher-todos { display: flex; justify-content: flex-end; gap: 1rem; margin: .25rem 0 .5rem; }
+
+/* Minha Fazenda no computador (etapa H, js/ui/computador.js): fichário à esquerda, seção à direita */
+.fichario-pc { display: none; }
+main:has(#tela-fazenda:not([hidden]) #fazendaPainel.pc:not([hidden])) { max-width: 1400px; }
+#fazendaPainel.pc { display: grid; grid-template-columns: 220px minmax(0, 1fr); column-gap: 0; row-gap: 12px; align-items: start; }
+#fazendaPainel.pc > * { grid-column: 2; min-width: 0; margin-top: 0; }
+#fazendaPainel.pc > .fichario-pc { display: flex; flex-direction: column; gap: 5px; grid-column: 1; grid-row: 1 / span 40;
+  align-self: start; position: sticky; top: 12px; padding: 4px 0 20px; }
+#fazendaPainel.pc > .fora-da-aba { display: none !important; }
+#fazendaPainel.pc > .cartao + .cartao { margin-top: 0; }
+#fazendaPainel.pc .recolher-todos { display: none; }
+#fazendaPainel.pc .cartao-abrir { cursor: default; }
+#fazendaPainel.pc .cartao-abrir::before { display: none; }
+.aba-fichario { text-align: left; font: inherit; font-size: 1.08rem; cursor: pointer; color: var(--texto-suave);
+  background: var(--superficie); border: 1px solid var(--borda); border-right: none; border-left: 4px solid var(--borda);
+  border-radius: 10px 0 0 10px; padding: 10px 12px; margin-right: -1px; }
+.aba-fichario:hover { color: var(--texto); border-left-color: var(--verde); }
+.aba-fichario:focus-visible { outline: 2px solid var(--verde); outline-offset: -4px; }
+.aba-fichario.ativa { background: var(--verde-claro); color: var(--texto); font-weight: 600; border-left-color: var(--verde); }
+/* no computador: campos e botões com largura de formulário (as listas e tabelas continuam largas) */
+#fazendaPainel.pc .campo { max-width: 440px; }
+#fazendaPainel.pc button.primario, #fazendaPainel.pc button.secundario { max-width: 360px; }
+#fazendaPainel.pc > .cartao > strong, #fazendaPainel.pc > .cartao > .rebanho-topo > strong { font-size: 1.15rem; }
+/* no computador: campos lado a lado (quantos couberem na linha); o resto do cartão ocupa a linha inteira */
+#fazendaPainel.pc :is(.cartao, form, div):not([hidden]):not(.grade):has(> .campo) {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 320px)); column-gap: 16px; row-gap: 12px; }
+#fazendaPainel.pc :is(.cartao, form, div):not(.grade):has(> .campo) > :not(.campo) { grid-column: 1 / -1; }
