@@ -222,7 +222,7 @@ export function montarLinhas(assunto, copias, hoje) {
 
   if (assunto === "gastos") {
     const contas = new Map((copias.plano?.plano ?? []).map((p) => [p.id, `${p.codigo} ${p.nome}`]));
-    const centros = new Map((copias.plano?.centros ?? []).map((p) => [p.id, p.nome]));
+    const centros = new Map((copias.plano?.centrosTodos ?? copias.plano?.centros ?? []).map((p) => [p.id, p.nome]));
     return (copias.gastos?.itens ?? []).map((i) => ({
       data: i.d, despesa: i.id, situacao: SITUACAO_DESPESA[i.s] ?? i.s ?? "", fornecedor: i.f ?? "", descricao: i.x ?? "",
       valor: i.v == null ? null : Number(i.v), conta: contas.get(i.c) ?? (i.c ? `conta nº ${i.c}` : "(sem conta)"),

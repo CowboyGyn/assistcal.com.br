@@ -80,7 +80,8 @@ export async function baixarDespesas(fazenda) {
 export async function baixarCadastros(fazenda) {
   const [plano, centros, touros, motivos, produtos, doencas, exames, procedimentos] = await Promise.all([
     consultar("plano_contas", { select: "id,codigo,nome,tipo,natureza", analitica: "eq.true", ativa: "eq.true", order: "codigo" }),
-    consultar("centros_custo", { select: "id,nome", ativo: "eq.true", order: "nome" }),
+    // centros (script 85): os gerais + os DESTA fazenda, inclusive os inativos (para o nome no histórico)
+    consultar("centros_custo", { select: "id,nome,tipo,fazenda_id,ativo,motivo_inativo", or: `(fazenda_id.is.null,fazenda_id.eq.${fazenda})`, order: "nome" }),
     consultar("touros", { select: "id,nome,codigo,raca,fracao_holandes", fazenda_id: `eq.${fazenda}`, ativo: "eq.true", order: "nome" }),
     consultar("motivos_saida", { select: "codigo,grupo,situacao,nome", ativo: "eq.true", order: "situacao,nome" }),
     // sanidade (script 52): produtos da fazenda e as listas padronizadas
@@ -99,9 +100,12 @@ export async function baixarCadastros(fazenda) {
   const local = fazendas[0] || {};
   const podeLocal = !!perfil[0]?.administrador_sistema || papeis.some((p) => ["dono", "gerente"].includes(p.papel));
   const admin = !!perfil[0]?.administrador_sistema; // consulta SQL (script 78)
-  const cadastros = { touros, motivos, produtos, doencas, exames, procedimentos, local, podeLocal, admin };
-  await Promise.all([guardar(GERAL, "plano", { plano, centros }), guardar(fazenda, "cadastros", cadastros)]);
-  return { plano, centros, ...cadastros };
+  // centros da fazenda: dono, gerente, técnico financeiro ou admin criam e inativam (script 85)
+  const podeCentro = admin || papeis.some((p) => ["dono", "gerente", "tecnico_financeiro_gerencial"].includes(p.papel));
+  const cadastros = { touros, motivos, produtos, doencas, exames, procedimentos, local, podeLocal, admin, centros, podeCentro };
+  const gerais = centros.filter((x) => x.fazenda_id == null && x.ativo);
+  await Promise.all([guardar(GERAL, "plano", { plano, centros: gerais }), guardar(fazenda, "cadastros", cadastros)]);
+  return { plano, centros: gerais, ...cadastros };
 }
 
 // Gerencial (só o financeiro recebe: para os outros as regras do banco devolvem listas vazias):

@@ -6,7 +6,7 @@ import { entrar, sair, sessao, consultar, chamar, trocarSenha, pedirLinkSenha, v
 import { TERMOS_FAZENDA_VERSAO } from "../config.js";
 import { ler, apagarTudo, lerFila } from "../fazenda/local.js";
 import { lancar, sincronizar, descartar, jaViNovidades } from "../fazenda/sincronizar.js";
-import { GERAL, baixarInventario } from "../fazenda/carga.js";
+import { GERAL, baixarInventario, baixarCadastros } from "../fazenda/carga.js";
 import { calcularDre, mesesDoDre } from "../fazenda/dre.js";
 import { montarParcelas } from "../fazenda/parcelas.js";
 import { pegarLocal, gpsLigado, ligarGps } from "../fazenda/gps.js";
@@ -17,6 +17,7 @@ import { ligarDietas, desenharDietas, esconderDietas } from "./dietas.js";
 import { ligarRecolher, irPara } from "./recolher.js";
 import { ligarComputador } from "./computador.js";
 import { ligarPlanilhaLeite, desenharPlanilhaLeite } from "./leiteplanilha.js";
+import { ligarCentros, desenharCentros } from "./centros.js";
 
 const CHAVE_PERFIL = "minha-fazenda:perfil"; // { nome, fazendas: [{id, nome}], em }
 const CHAVE_ESCOLHIDA = "minha-fazenda:fazenda"; // id da fazenda escolhida
@@ -343,13 +344,18 @@ async function atualizarRebanho(fazenda) {
 // Desenha tudo a partir das cópias do aparelho (não precisa de internet).
 async function desenharTudo(fazenda) {
   const lerCopia = (f, assunto) => ler(f, assunto).catch(() => undefined);
-  const [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos, fluxo, recados, pastos, inventario, dietas] = await Promise.all([
+  let [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos, fluxo, recados, pastos, inventario, dietas] = await Promise.all([
     lerCopia(fazenda, "rebanho"), lerCopia(fazenda, "despesas"), lerCopia(GERAL, "plano"), lerCopia(fazenda, "cadastros"),
     lerCopia(fazenda, "gerencial"), lerCopia(fazenda, "novidades"), lerCopia(fazenda, "historico"), lerCopia(fazenda, "manejo"),
     lerCopia(fazenda, "gastos"), lerCopia(fazenda, "fluxo"), lerCopia(fazenda, "recados"), lerCopia(fazenda, "pastos"),
     lerCopia(fazenda, "inventario"), lerCopia(fazenda, "dietas"),
   ]);
   if (fazendaDoRebanho !== fazenda) return; // trocou de fazenda no meio
+  // centros de custo DESTA fazenda (script 85): ativos nas listas de escolha, todos para mostrar o nome
+  const todosCentros = cadastros?.valor.centros;
+  if (plano && todosCentros) {
+    plano = { ...plano, valor: { ...plano.valor, centros: todosCentros.filter((c) => c.ativo), centrosTodos: todosCentros } };
+  }
   await desenharFila();
   copiaRecados = recados || null;
   await desenharRecados();
@@ -374,6 +380,7 @@ async function desenharTudo(fazenda) {
   desenharInventario(inventario);
   desenharRelatorios({ rebanho, historico, pastos, gastos, plano, cadastros });
   desenharFluxo(fluxo);
+  desenharCentros(cadastros);
 }
 
 // ---------- Recado de voz (etapa F3, script 63): gravar agora, a IA entende depois ----------
@@ -685,7 +692,7 @@ function desenharGastos() {
   const ini = $("gastosInicio").value, fim = $("gastosFim").value;
   const busca = semAcento($("gastosBusca").value.trim());
   const contas = new Map((planoGastos?.plano || []).map((c) => [c.id, c]));
-  const centros = new Map((planoGastos?.centros || []).map((c) => [c.id, c.nome]));
+  const centros = new Map((planoGastos?.centrosTodos || planoGastos?.centros || []).map((c) => [c.id, c.nome]));
   const nomeConta = (id) => (contas.get(id) ? `${contas.get(id).codigo} ${contas.get(id).nome}` : "(sem conta: o financeiro escolhe)");
   const itens = g.itens.filter((i) => (!ini || i.d >= ini) && (!fim || i.d <= fim) &&
     (!busca || semAcento(`${i.f || ""} ${i.x || ""} ${contas.get(i.c)?.nome || ""}`).includes(busca)));
@@ -1533,6 +1540,14 @@ formLeite.addEventListener("submit", umDeCadaVez(async (e) => {
     ok.hidden = true; // o resultado aparece no quadro 🔄 Sincronização
   }
 }));
+
+ligarCentros({
+  fazenda: () => fazendaDoRebanho,
+  depoisDeMudar: async () => {
+    await baixarCadastros(fazendaDoRebanho);
+    await desenharTudo(fazendaDoRebanho);
+  },
+});
 
 ligarPlanilhaLeite({
   fazenda: () => fazendaDoRebanho,

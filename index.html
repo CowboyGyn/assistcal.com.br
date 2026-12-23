@@ -1873,6 +1873,32 @@
           <div id="fluxoMeses"></div>
           <div id="fluxoProximas"></div>
         </div>
+        <div id="fazendaCentros" class="cartao" hidden>
+          <strong>🏷️ Centros de custo</strong>
+          <p class="login-texto">Para separar os gastos: os gerais (🔒) valem para todas as fazendas; crie os desta fazenda, como <b>Safra 2025/2026</b>. Centro de safra fica <b>fora do custo do leite</b> até fechar a safra. Precisa de internet para criar ou mudar.</p>
+          <div id="centrosLista" class="rebanho-lista"></div>
+          <form id="formCentro" class="pastos-form" novalidate hidden>
+            <strong id="tituloCentro">Novo centro de custo</strong>
+            <input name="id" type="hidden">
+            <label class="campo">
+              <span>Nome</span>
+              <input name="nome" type="text" maxlength="60" autocomplete="off" placeholder="ex.: Safra 2025/2026">
+            </label>
+            <label class="campo">
+              <span>Tipo</span>
+              <select name="tipo">
+                <option value="custo">Custo do leite (entra no DRE)</option>
+                <option value="safra">Safra / lavoura (fora do DRE até fechar a safra)</option>
+                <option value="fora">Fora do custo (ex.: particular)</option>
+              </select>
+            </label>
+            <button type="submit" class="primario">Salvar</button>
+            <button type="button" id="btnCentroCancelar" class="link">Cancelar</button>
+          </form>
+          <p id="erroCentro" class="erro" role="alert" hidden></p>
+          <p id="okCentro" class="aviso ok" hidden></p>
+          <button type="button" id="btnNovoCentro" class="secundario">➕ Novo centro de custo</button>
+        </div>
         <div id="fazendaInventario" class="cartao" hidden>
           <strong>💰 Inventário do rebanho</strong>
           <p id="invSituacao" class="login-texto"></p>
