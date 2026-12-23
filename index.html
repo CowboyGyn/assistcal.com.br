@@ -1421,7 +1421,14 @@
             <span>Procurar animal</span>
             <input id="rebanhoBusca" type="search" autocomplete="off" placeholder="nome ou brinco">
           </label>
-          <div id="rebanhoLista" class="rebanho-lista"></div>
+          <label class="campo">
+            <span>Mostrar</span>
+            <select id="rebanhoFiltro"></select>
+          </label>
+          <div id="rebanhoArea" class="rebanho-area">
+            <div id="rebanhoLista" class="rebanho-lista"></div>
+            <div id="rebanhoFichaLado" class="ficha-lado" hidden></div>
+          </div>
         </div>
         <div id="fazendaManejo" class="cartao" hidden>
           <strong>📋 Manejo: o que fazer</strong>

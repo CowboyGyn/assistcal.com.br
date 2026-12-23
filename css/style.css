@@ -742,6 +742,26 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 .senha-nova { margin: 12px 0; }
 #fazendaPainel .link { display: block; margin: 12px auto; }
 .rebanho-topo { display: flex; align-items: center; justify-content: space-between; }
+/* Rebanho no computador (H4): tabela à esquerda, ficha ao lado */
+/* altura da barra verde do topo (fica parada): o que rola até um animal ou cartão para logo abaixo dela */
+:root { --topo-alto: calc(72px + env(safe-area-inset-top)); }
+#fazendaPainel .cartao, #fazendaPainel [data-animal], #rebanhoArea { scroll-margin-top: calc(var(--topo-alto) + 8px); }
+#fazendaPainel.pc .rebanho-area { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
+#fazendaPainel.pc .ficha-lado:not([hidden]) { display: grid; gap: 6px; position: sticky; top: calc(var(--topo-alto) + 12px); max-height: calc(100vh - var(--topo-alto) - 24px);
+  overflow: auto; padding: 12px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--fundo); }
+.ficha-lado .ficha { margin-top: 4px; }
+.ficha-titulo { font-size: 1.1rem; }
+.tabela-rolagem { max-height: calc(100vh - var(--topo-alto) - 90px); overflow: auto; border: 1px solid var(--borda); border-radius: 10px; }
+.rebanho-tabela { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.rebanho-tabela th { position: sticky; top: 0; background: var(--superficie); z-index: 1; text-align: left; padding: 0; }
+.rebanho-tabela th.num, .rebanho-tabela td.num { text-align: right; white-space: nowrap; }
+.rebanho-tabela td { padding: 6px 8px; border-top: 1px solid var(--borda); white-space: nowrap; }
+.rebanho-tabela .ordenar { white-space: nowrap; }
+.rebanho-tabela tbody tr { cursor: pointer; }
+.rebanho-tabela tbody tr:hover { background: var(--superficie); }
+.rebanho-tabela tr.escolhida { background: var(--verde-claro); }
+.rebanho-tabela tr:focus { outline: none; }
+.ordenar { font: inherit; font-weight: 600; background: none; border: 0; color: inherit; cursor: pointer; padding: 8px; width: 100%; text-align: inherit; }
 .rebanho-topo .link { margin: 0; }
 #fazendaPainel > .cartao + .cartao { margin-top: 12px; }
 .rebanho-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 8px 0; }
@@ -908,7 +928,7 @@ main:has(#tela-fazenda:not([hidden]) #fazendaPainel.pc:not([hidden])) { max-widt
 #fazendaPainel.pc { display: grid; grid-template-columns: 220px minmax(0, 1fr); column-gap: 0; row-gap: 12px; align-items: start; }
 #fazendaPainel.pc > * { grid-column: 2; min-width: 0; margin-top: 0; }
 #fazendaPainel.pc > .fichario-pc { display: flex; flex-direction: column; gap: 5px; grid-column: 1; grid-row: 1 / span 40;
-  align-self: start; position: sticky; top: 12px; padding: 4px 0 20px; }
+  align-self: start; position: sticky; top: calc(var(--topo-alto) + 12px); padding: 4px 0 20px; }
 #fazendaPainel.pc > .fora-da-aba { display: none !important; }
 #fazendaPainel.pc > .cartao + .cartao { margin-top: 0; }
 #fazendaPainel.pc .recolher-todos { display: none; }
@@ -938,6 +958,6 @@ main:has(#tela-fazenda:not([hidden]) #fazendaPainel.pc:not([hidden])) { max-widt
 #fazendaPainel.pc .lote-leite { max-width: 760px; }
 /* Despesas no computador (H3): lista à esquerda, revisão ao lado */
 #fazendaPainel.pc .despesas-area { display: grid; grid-template-columns: minmax(260px, 380px) minmax(0, 1fr); gap: 16px; align-items: start; }
-#fazendaPainel.pc .despesa-revisao:not([hidden]) { display: grid; gap: 8px; position: sticky; top: 12px; max-height: calc(100vh - 24px);
+#fazendaPainel.pc .despesa-revisao:not([hidden]) { display: grid; gap: 8px; position: sticky; top: calc(var(--topo-alto) + 12px); max-height: calc(100vh - var(--topo-alto) - 24px);
   overflow: auto; padding: 12px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--fundo); }
 #fazendaPainel.pc .despesas-area .animal.escolhida { outline: 2px solid var(--verde); outline-offset: 2px; border-radius: 8px; }

@@ -1234,19 +1234,123 @@ let copiaRebanho = null;
 let copiaHistorico = null;
 let fichaAberta = null; // animal_id com a ficha aberta
 const semAcento = (s) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const RACA = { holandes: "holandês", jersey: "jersey", gir: "gir", girolando: "girolando", jersolando: "jersolando", mestica: "mestiça" };
+const RACA = { holandes: "holandês", jersey: "jersey", gir: "gir", girolando: "girolando", jersolando: "jersolando", mestica: "mestiça",
+  pardo_suico: "pardo-suíço", desconhecida: "desconhecida" };
 const ORIGEM_ANIMAL = { nascido: "nascido na fazenda", comprado: "comprado", doado: "recebido em doação" };
+
+// Filtro da lista (celular e computador): categoria, ou um grupo útil no dia a dia
+const FILTROS_REBANHO = [
+  ["", "Todos os animais"],
+  ["alerta", "Com alerta ⚠️"],
+  ["prenhe", "Prenhes 🤰"],
+  ["carencia", "Em carência 💊"],
+];
+function passaNoFiltro(a, filtro) {
+  if (!filtro) return true;
+  if (filtro === "alerta") return (a.alertas || []).length > 0;
+  if (filtro === "prenhe") return !!a.prenhe;
+  if (filtro === "carencia") return carenciasHoje.has(a.animal_id);
+  return a.categoria === filtro;
+}
+function preencherFiltroRebanho(animais) {
+  const sel = $("rebanhoFiltro");
+  const atual = sel.value;
+  const cats = ORDEM.filter((c) => animais.some((a) => a.categoria === c));
+  sel.innerHTML = [...FILTROS_REBANHO, ...cats.map((c) => [c, CATEGORIAS[c] || c])]
+    .map(([v, t]) => {
+      const n = animais.filter((a) => passaNoFiltro(a, v)).length;
+      return `<option value="${v}">${escapar(t)} (${n})</option>`;
+    }).join("");
+  sel.value = [...sel.options].some((o) => o.value === atual) ? atual : "";
+}
+
+// Leite e raça para a tabela do computador (do histórico do aparelho)
+function mediaLeite30(id) {
+  const leite = (copiaHistorico?.valor.leite || []).filter((x) => x.a === id);
+  const limite = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  const ult = leite.filter((x) => x.d >= limite);
+  return { media: ult.length ? ult.reduce((s, x) => s + Number(x.t), 0) / ult.length : null, ultimo: leite[0] || null };
+}
+function racaCurta(id) {
+  const d = copiaHistorico?.valor.animais.find((x) => x.id === id);
+  if (!d?.raca) return "";
+  const f = d.fracao_holandes && d.fracao_holandes !== "desconhecido" ? ` ${d.fracao_holandes}` : "";
+  return `${RACA[d.raca] || d.raca}${f}`;
+}
+
+// Colunas da tabela do computador: clicar no título ordena (de novo = inverte)
+const COLUNAS_REBANHO = [
+  { id: "animal", nome: "Animal", valor: (a) => rotulo(a) },
+  { id: "categoria", nome: "Categoria", valor: (a) => ORDEM.indexOf(a.categoria) },
+  { id: "idade", nome: "Meses", num: true, valor: (a) => a.meses },
+  { id: "raca", nome: "Raça", valor: (a) => racaCurta(a.animal_id) },
+  { id: "leite", nome: "Leite 30d", num: true, valor: (a) => mediaLeite30(a.animal_id).media },
+  { id: "parto", nome: "Parto previsto", valor: (a) => (a.prenhe ? a.previsao_parto : null) },
+  { id: "alertas", nome: "⚠️", num: true, valor: (a) => (a.alertas || []).length + (carenciasHoje.has(a.animal_id) ? 1 : 0) },
+];
+let ordemRebanho = { coluna: "categoria", desce: false };
+
+function animaisDaLista() {
+  const busca = semAcento($("rebanhoBusca").value.trim());
+  const filtro = $("rebanhoFiltro").value;
+  const lista = copiaRebanho.valor.animais
+    .filter((a) => (!busca || semAcento(rotulo(a)).includes(busca)) && passaNoFiltro(a, filtro));
+  const col = COLUNAS_REBANHO.find((c) => c.id === ordemRebanho.coluna) || COLUNAS_REBANHO[1];
+  const sinal = ordemRebanho.desce ? -1 : 1;
+  return lista.sort((a, b) => {
+    const va = col.valor(a), vb = col.valor(b);
+    if (va == null || va === "") return vb == null || vb === "" ? 0 : 1; // vazio sempre no fim
+    if (vb == null || vb === "") return -1;
+    const c = typeof va === "number" ? va - vb : String(va).localeCompare(String(vb), "pt-BR");
+    return c * sinal || rotulo(a).localeCompare(rotulo(b), "pt-BR");
+  });
+}
 
 function desenharListaRebanho() {
   if (!copiaRebanho) return;
-  const busca = semAcento($("rebanhoBusca").value.trim());
-  const ordenados = [...copiaRebanho.valor.animais]
-    .filter((a) => !busca || semAcento(rotulo(a)).includes(busca))
-    .sort((a, b) => ORDEM.indexOf(a.categoria) - ORDEM.indexOf(b.categoria) || rotulo(a).localeCompare(rotulo(b), "pt-BR"));
+  preencherFiltroRebanho(copiaRebanho.valor.animais);
+  const ordenados = animaisDaLista();
+  const aoLado = $("fazendaPainel").classList.contains("pc");
+  const lado = $("rebanhoFichaLado");
+  lado.hidden = !aoLado;
   if (!ordenados.length) {
-    $("rebanhoLista").innerHTML = `<p class="animal-cat">Nenhum animal com "${escapar($("rebanhoBusca").value)}".</p>`;
+    const busca = $("rebanhoBusca").value;
+    $("rebanhoLista").innerHTML = `<p class="animal-cat">Nenhum animal${busca ? ` com "${escapar(busca)}"` : " neste filtro"}.</p>`;
+    lado.innerHTML = "";
     return;
   }
+  if (aoLado) {
+    // computador: tabela à esquerda e a ficha ao lado (abre o 1º da lista se nenhum foi escolhido)
+    if (!ordenados.some((a) => a.animal_id === fichaAberta)) fichaAberta = ordenados[0].animal_id;
+    const cab = COLUNAS_REBANHO.map((c) => {
+      const seta = ordemRebanho.coluna === c.id ? (ordemRebanho.desce ? " ▼" : " ▲") : "";
+      return `<th class="${c.num ? "num" : ""}"><button type="button" class="ordenar" data-ordenar="${c.id}">${c.nome}${seta}</button></th>`;
+    }).join("");
+    const linhas = ordenados.map((a) => {
+      const { media } = mediaLeite30(a.animal_id);
+      const nAlerta = (a.alertas || []).length + (carenciasHoje.has(a.animal_id) ? 1 : 0);
+      const car = carenciasHoje.get(a.animal_id);
+      return `<tr data-animal="${a.animal_id}" tabindex="-1" class="${a.animal_id === fichaAberta ? "escolhida" : ""}">
+        <td><b>${escapar(rotulo(a))}</b></td>
+        <td>${escapar(CATEGORIAS[a.categoria] || a.categoria)}</td>
+        <td class="num">${a.meses}${a.nascimento_aproximado ? "~" : ""}</td>
+        <td>${escapar(racaCurta(a.animal_id))}</td>
+        <td class="num">${media == null ? "" : numBr(media)}</td>
+        <td>${a.prenhe ? `🤰 ${dataBr(a.previsao_parto)}` : ""}</td>
+        <td class="num">${nAlerta ? `${car ? "💊" : ""}⚠️ ${nAlerta}` : ""}</td>
+      </tr>`;
+    }).join("");
+    $("rebanhoLista").innerHTML = `<p class="animal-cat">${ordenados.length} animal(is) · clique no título da coluna para ordenar · ↑ ↓ trocam de animal</p>
+      <div class="tabela-rolagem"><table class="rebanho-tabela"><thead><tr>${cab}</tr></thead><tbody>${linhas}</tbody></table></div>`;
+    const a = ordenados.find((x) => x.animal_id === fichaAberta);
+    const alertas = (a.alertas || []).map((x) => `<p class="animal-alerta">⚠️ ${escapar(x)}</p>`).join("") +
+      textoCarencia(a.animal_id).map((x) => `<p class="animal-alerta">${escapar(x)}</p>`).join("");
+    lado.innerHTML = `<strong class="ficha-titulo">📋 ${escapar(rotulo(a))}</strong>
+      <span class="animal-cat">${escapar(CATEGORIAS[a.categoria] || a.categoria)}${a.prenhe ? ` · 🤰 parto ${dataBr(a.previsao_parto)}` : ""}</span>
+      ${alertas}${fichaAnimal(a)}`;
+    return;
+  }
+  lado.innerHTML = "";
   $("rebanhoLista").innerHTML = ordenados
     .map((a) => {
       const extra = [
@@ -1308,6 +1412,9 @@ function fichaAnimal(a) {
 }
 
 $("rebanhoBusca").addEventListener("input", desenharListaRebanho);
+$("rebanhoFiltro").addEventListener("change", desenharListaRebanho);
+// passou de celular para computador (ou o contrário): a lista vira tabela, e a ficha muda de lugar
+matchMedia("(min-width: 1100px)").addEventListener("change", () => setTimeout(desenharListaRebanho, 0));
 
 // ---------- Listas de manejo (script 56): "foto" da última sincronização ----------
 const LISTAS_MANEJO = [
@@ -1345,16 +1452,56 @@ $("manejoListas").addEventListener("click", (e) => {
   const id = Number(e.target.closest("[data-ver-animal]")?.dataset.verAnimal);
   if (!id) return;
   $("rebanhoBusca").value = "";
+  $("rebanhoFiltro").value = "";
   fichaAberta = id;
   desenharListaRebanho();
-  irPara(document.querySelector(`[data-animal="${id}"]`), { block: "start", behavior: "smooth" });
+  if ($("fazendaPainel").classList.contains("pc")) {
+    irPara($("rebanhoArea"), { block: "start", behavior: "smooth" });
+    // a linha do animal aparece dentro da tabela (rola só a tabela, não a página)
+    const linha = document.querySelector(`#rebanhoLista tr[data-animal="${id}"]`);
+    const caixa = linha?.closest(".tabela-rolagem");
+    if (caixa) caixa.scrollTop = Math.max(0, linha.offsetTop - caixa.clientHeight / 2);
+  } else {
+    irPara(document.querySelector(`#rebanhoLista [data-animal="${id}"]`), { block: "start", behavior: "smooth" });
+  }
 });
 $("rebanhoLista").addEventListener("click", (e) => {
+  // computador: ordenar pela coluna ou escolher o animal da linha
+  const col = e.target.closest("[data-ordenar]")?.dataset.ordenar;
+  if (col) {
+    ordemRebanho = { coluna: col, desce: ordemRebanho.coluna === col ? !ordemRebanho.desce : false };
+    desenharListaRebanho();
+    return;
+  }
+  const linha = e.target.closest("tr[data-animal]");
+  if (linha) {
+    escolherAnimalPc(Number(linha.dataset.animal));
+    return;
+  }
   const id = e.target.dataset?.ficha;
   if (!id) return;
   fichaAberta = fichaAberta === Number(id) ? null : Number(id);
   desenharListaRebanho();
   document.querySelector(`[data-animal="${id}"]`)?.scrollIntoView({ block: "nearest" });
+});
+
+function escolherAnimalPc(id) {
+  fichaAberta = id;
+  desenharListaRebanho();
+  const linha = document.querySelector(`#rebanhoLista tr[data-animal="${id}"]`);
+  linha?.focus({ preventScroll: true });
+  linha?.scrollIntoView({ block: "nearest" });
+  $("rebanhoFichaLado").scrollTop = 0;
+}
+// computador: ↑ ↓ trocam de animal na tabela
+$("rebanhoLista").addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  const linhas = [...document.querySelectorAll("#rebanhoLista tr[data-animal]")];
+  if (!linhas.length) return;
+  e.preventDefault();
+  const i = linhas.findIndex((l) => Number(l.dataset.animal) === fichaAberta);
+  const j = Math.min(linhas.length - 1, Math.max(0, i + (e.key === "ArrowDown" ? 1 : -1)));
+  escolherAnimalPc(Number(linhas[j].dataset.animal));
 });
 
 $("btnFazendaAtualizar").addEventListener("click", () => {
