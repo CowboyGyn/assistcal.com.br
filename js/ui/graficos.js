@@ -15,21 +15,23 @@ function svgEl(tag, attrs, pai) {
   return e;
 }
 
-// marcas "redondas" do eixo Y, sempre a partir do zero
-function marcasY(max, inteiro = false) {
-  const topo = max > 0 ? max : 1;
-  const bruto = topo / 4;
+// marcas "redondas" do eixo Y; o zero sempre aparece (min < 0 = valores negativos, ex.: resultado)
+function marcasY(max, inteiro = false, min = 0) {
+  const fundo = Math.min(0, min);
+  const topo = max > 0 ? max : fundo < 0 ? 0 : 1;
+  const bruto = (topo - fundo) / 4;
   const mag = 10 ** Math.floor(Math.log10(bruto));
   let passo = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((p) => p >= bruto);
   if (inteiro) passo = Math.max(1, Math.round(passo)); // contagem: 0, 1, 2... (nunca 0,25)
   const fim = Math.ceil(topo / passo) * passo;
+  const ini = Math.floor(fundo / passo) * passo;
   const marcas = [];
-  for (let v = 0; v <= fim + passo / 1000; v += passo) marcas.push(Number(v.toFixed(6)));
+  for (let v = ini; v <= fim + passo / 1000; v += passo) marcas.push(Number(v.toFixed(6)) || 0);
   return marcas;
 }
 
 // moldura comum: área, grade do Y com os números, nome do eixo X, dica
-function moldura(caixa, { maxY, fmtY, nomeX, rotulo, inteiro, baixo = M.baixo }) {
+function moldura(caixa, { maxY, minY = 0, fmtY, nomeX, rotulo, inteiro, baixo = M.baixo }) {
   caixa.replaceChildren();
   const largura = Math.max(280, caixa.clientWidth || 600);
   const embrulho = document.createElement("div");
@@ -42,12 +44,12 @@ function moldura(caixa, { maxY, fmtY, nomeX, rotulo, inteiro, baixo = M.baixo })
   embrulho.appendChild(dica);
   caixa.appendChild(embrulho);
 
-  const marcas = marcasY(maxY, inteiro);
-  const topo = marcas.at(-1);
+  const marcas = marcasY(maxY, inteiro, minY);
+  const topo = marcas.at(-1), fundo = marcas[0];
   const area = { x0: M.esq, x1: largura - M.dir, y0: ALTURA - baixo, y1: M.cima };
-  const y = (v) => area.y0 - (v / topo) * (area.y0 - area.y1);
+  const y = (v) => area.y0 - ((v - fundo) / (topo - fundo)) * (area.y0 - area.y1);
   for (const v of marcas) {
-    svgEl("line", { x1: area.x0, x2: area.x1, y1: y(v), y2: y(v), class: "graf-grade" }, svg);
+    svgEl("line", { x1: area.x0, x2: area.x1, y1: y(v), y2: y(v), class: v === 0 && fundo < 0 ? "graf-zero" : "graf-grade" }, svg);
     const t = svgEl("text", { x: area.x0 - 6, y: y(v) + 4, "text-anchor": "end", class: "graf-texto" }, svg);
     t.textContent = fmtY(v);
   }
@@ -179,7 +181,8 @@ export function graficoLinha(caixa, { pontos, fmtY, rotulo, aoClicar }) {
 export function graficoColunas(caixa, { pontos, fmtY, rotulo, datas = false, aoClicar, inteiro = false, topoMinimo = 0 }) {
   if (!pontos.length) return vazio(caixa);
   const duasLinhas = !datas && pontos.some((p) => String(p.rotulo).includes("\n"));
-  const m = moldura(caixa, { maxY: Math.max(topoMinimo, ...pontos.map((p) => p.y || 0)), fmtY, rotulo, inteiro, baixo: duasLinhas ? 44 : M.baixo });
+  const m = moldura(caixa, { maxY: Math.max(topoMinimo, ...pontos.map((p) => p.y || 0)), minY: Math.min(0, ...pontos.map((p) => p.y || 0)),
+    fmtY, rotulo, inteiro, baixo: duasLinhas ? 44 : M.baixo });
   const faixa = (m.area.x1 - m.area.x0) / pontos.length;
   const larg = Math.min(24, faixa * 0.6);
   const meio = (i) => m.area.x0 + faixa * (i + 0.5);
@@ -188,7 +191,7 @@ export function graficoColunas(caixa, { pontos, fmtY, rotulo, datas = false, aoC
     // rótulo a cada `pulo` colunas quando não cabem todos (celular); o último sempre aparece.
     // "\n" no rótulo = duas linhas (nomes compridos); a largura vem da linha mais comprida
     const maiorLinha = Math.max(...pontos.flatMap((p) => String(p.rotulo).split("\n").map((l) => l.length)));
-    const pulo = Math.max(1, Math.ceil(Math.max(44, maiorLinha * 6 + 4) / faixa));
+    const pulo = Math.max(1, Math.ceil(Math.max(44, maiorLinha * 5.6 + 4) / faixa));
     pontos.forEach((p, i) => {
       if ((pontos.length - 1 - i) % pulo) return; // conta do fim: o último (mês atual) sempre aparece
       const t = svgEl("text", { x: meio(i), y: m.area.y0 + 16, "text-anchor": "middle", class: "graf-texto" }, m.svg);
@@ -200,11 +203,12 @@ export function graficoColunas(caixa, { pontos, fmtY, rotulo, datas = false, aoC
   }
   const colunas = pontos.map((p, i) => {
     if (p.y == null) return null;
-    const x0 = meio(i) - larg / 2, topo = m.y(p.y), base = m.area.y0;
-    const r = Math.min(4, (base - topo) / 2, larg / 2);
-    // ponta de cima arredondada, base reta
+    const x0 = meio(i) - larg / 2, ponta = m.y(p.y), base = m.y(0);
+    const s = p.y < 0 ? -1 : 1; // negativa: desce do zero
+    const r = Math.min(4, Math.abs(base - ponta) / 2, larg / 2);
+    // ponta arredondada (em cima, ou embaixo se negativa), base reta no zero
     return svgEl("path", {
-      d: `M${x0},${base}V${topo + r}Q${x0},${topo} ${x0 + r},${topo}H${x0 + larg - r}Q${x0 + larg},${topo} ${x0 + larg},${topo + r}V${base}Z`,
+      d: `M${x0},${base}V${ponta + s * r}Q${x0},${ponta} ${x0 + r},${ponta}H${x0 + larg - r}Q${x0 + larg},${ponta} ${x0 + larg},${ponta + s * r}V${base}Z`,
       class: `graf-coluna${temDestaque(pontos) && !p.destaque ? " apagada" : ""}`,
     }, m.svg);
   });
@@ -212,7 +216,7 @@ export function graficoColunas(caixa, { pontos, fmtY, rotulo, datas = false, aoC
   if (pontos.length <= 8)
     pontos.forEach((p, i) => {
       if (p.y == null) return;
-      const t = svgEl("text", { x: meio(i), y: m.y(p.y) - 6, "text-anchor": "middle", class: "graf-valor" }, m.svg);
+      const t = svgEl("text", { x: meio(i), y: p.y < 0 ? m.y(p.y) + 14 : m.y(p.y) - 6, "text-anchor": "middle", class: "graf-valor" }, m.svg);
       t.textContent = fmtY(p.y);
     });
   let mostrar = (i) => {

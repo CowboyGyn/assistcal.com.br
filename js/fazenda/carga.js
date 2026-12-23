@@ -111,12 +111,16 @@ export async function baixarCadastros(fazenda) {
 // Gerencial (só o financeiro recebe: para os outros as regras do banco devolvem listas vazias):
 // DRE por mês (view dre_mensal), litros vendidos por mês e saldo de cada conta.
 export async function baixarGerencial(fazenda) {
-  const [dre, litros, saldos] = await Promise.all([
+  const [dre, litros, saldos, concentrado] = await Promise.all([
     consultar("dre_mensal", { select: "competencia,linha,centro_nome,valor", fazenda_id: `eq.${fazenda}` }),
     consultar("litros_competencia", { select: "competencia,litros", fazenda_id: `eq.${fazenda}` }),
     consultar("saldo_contas", { select: "id,nome,tipo,saldo_atual", fazenda_id: `eq.${fazenda}`, order: "id" }),
+    // concentrado (protéico 2.01.01.01 + energético 2.01.01.02 + minerais/aditivos 2.01.01.03), aprovado e dentro do custo
+    consultar("resultado_competencia", {
+      select: "competencia,valor", fazenda_id: `eq.${fazenda}`, codigo: "in.(2.01.01.01,2.01.01.02,2.01.01.03)", entra_no_custo_producao: "is.true",
+    }),
   ]);
-  const dados = { dre, litros, saldos };
+  const dados = { dre, litros, saldos, concentrado };
   await guardar(fazenda, "gerencial", dados);
   return dados;
 }

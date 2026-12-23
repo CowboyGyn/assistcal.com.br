@@ -1944,6 +1944,36 @@
           </label>
           <div id="gerencialDre"></div>
         </div>
+        <div id="fazendaFinAnalise" class="cartao" hidden>
+          <strong>📈 Análise financeira</strong>
+          <p id="finSituacao" class="login-texto"></p>
+          <label class="campo">
+            <span>Período</span>
+            <select id="finPeriodo">
+              <option value="6">Últimos 6 meses</option>
+              <option value="12" selected>Últimos 12 meses</option>
+              <option value="24">Últimos 24 meses</option>
+            </select>
+          </label>
+          <div id="finNumeros"></div>
+          <p class="animal-cat">Clique num mês, num grupo de despesa ou num centro de custo para ver só ele nos números e no resto do cartão; clique de novo para voltar. Com um grupo ou centro, só o custo muda (receita e resultado ficam do período).</p>
+          <div id="finFiltro" class="analise-filtro" hidden>
+            <span id="finFiltroTexto"></span>
+            <button type="button" id="btnFinLimpar" class="secundario">✕ Limpar filtro</button>
+          </div>
+          <div class="analise-grade">
+            <section><h4 class="analise-titulo">Resultado por mês</h4><div id="graficoFinResultado"></div></section>
+            <section><h4 class="analise-titulo">Receita líquida por mês</h4><div id="graficoFinReceita"></div></section>
+            <section><h4 class="analise-titulo">Custo operacional efetivo (COE) por mês</h4><div id="graficoFinCoe"></div></section>
+            <section><h4 class="analise-titulo">COE por litro vendido (R$/L)</h4><div id="graficoFinLitro"></div></section>
+            <section><h4 class="analise-titulo">COE por grupo de despesa</h4><div id="graficoFinGrupo"></div></section>
+            <section><h4 class="analise-titulo">COE por centro de custo</h4><div id="graficoFinCentro"></div></section>
+          </div>
+          <details class="relat-colunas">
+            <summary>Ver o DRE mês a mês em tabela</summary>
+            <div id="finTabela"></div>
+          </details>
+        </div>
         <div id="fazendaFluxo" class="cartao" hidden>
           <strong>💵 Fluxo de caixa</strong>
           <p id="fluxoSituacao" class="login-texto"></p>
