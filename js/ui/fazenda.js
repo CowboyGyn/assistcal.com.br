@@ -835,6 +835,8 @@ async function desenharDespesas(copia, plano, cadastros) {
     }
     if (despesaAberta && (!despesas.some((d) => d.id === despesaAberta) || naFila[despesaAberta])) despesaAberta = null;
     const total = despesas.reduce((s, d) => s + Number(d.valor_total), 0);
+    // no computador (etapa H3) a revisão abre ao lado da lista, não dentro dela
+    const aoLado = $("fazendaPainel").classList.contains("pc");
     situacao.textContent = despesas.length
       ? `${despesas.length} pendente(s), total R$ ${brl(total)} · cópia de ${quando(copia.em)}`
       : `Nenhuma despesa pendente 🎉 · cópia de ${quando(copia.em)}`;
@@ -851,15 +853,25 @@ async function desenharDespesas(copia, plano, cadastros) {
           acao = `<p class="animal-cat">⏳ ${naFila[d.id] === "despesa_aprovar" ? "Aprovação" : "Rejeição"} esperando para subir.</p>`;
         } else if (financeiro) {
           acao = despesaAberta === d.id
-            ? formRevisar(d)
+            ? (aoLado ? `<p class="animal-cat">✏️ Revisando ao lado →</p>` : formRevisar(d))
             : `<button type="button" class="link" data-revisar="${d.id}">Revisar e aprovar</button>`;
         }
-        return `<div class="animal">
+        return `<div class="animal${despesaAberta === d.id ? " escolhida" : ""}">
           <div class="animal-linha"><strong>nº ${d.id} ${escapar(nome)}</strong><span>R$ ${brl(d.valor_total)}</span></div>
           <span class="animal-cat">${escapar(quem)} · ${d.despesa_itens.length} item(ns)</span>${alertas}${acao}
         </div>`;
       })
       .join("");
+    const lado = $("despesaRevisao");
+    const aberta = despesas.find((d) => d.id === despesaAberta);
+    lado.hidden = !aoLado || !financeiro || !despesas.length;
+    lado.innerHTML = !aoLado ? "" : aberta
+      ? `<div class="animal-linha"><strong>nº ${aberta.id} ${escapar(aberta.fornecedor_nome || aberta.despesa_itens.map((i) => i.descricao).join(", ") || "(sem descrição)")}</strong>
+          <span>R$ ${brl(aberta.valor_total)}</span></div>
+        <span class="animal-cat">${escapar([aberta.lancado?.nome, ORIGEM[aberta.origem] || aberta.origem, dataBr(aberta.data_emissao)].filter(Boolean).join(" · "))}</span>
+        ${(aberta.alertas || []).map((x) => `<p class="animal-alerta">⚠️ ${escapar(x)}</p>`).join("")}
+        ${formRevisar(aberta)}`
+      : `<p class="animal-cat">← Escolha uma despesa na lista para revisar e aprovar.</p>`;
     if (despesaAberta) desenharParcelas(document.querySelector(`form[data-despesa="${despesaAberta}"]`));
   }
   desenharResumoCadastros(copia, plano, cadastros);
@@ -922,7 +934,7 @@ function desenharParcelas(form) {
     .join("");
 }
 
-const listaDespesas = $("despesasLista");
+const listaDespesas = $("despesasArea"); // a lista e, no computador, a revisão ao lado
 listaDespesas.addEventListener("click", async (e) => {
   const abrir = e.target.dataset?.revisar;
   if (abrir) {
@@ -988,8 +1000,12 @@ listaDespesas.addEventListener("submit", async (e) => {
 // Aprovar/rejeitar entra na fila (funciona sem internet) e sobe na hora se houver internet.
 const decidir = umDeCadaVez(async (operacao, dados, resumo) => {
   const fazenda = fazendaDoRebanho;
+  // no computador, depois de decidir já abre a próxima da lista (aprovar várias em sequência)
+  const lista = copiaDespesas?.despesas || [];
+  const proxima = $("fazendaPainel").classList.contains("pc")
+    ? lista[lista.findIndex((d) => d.id === dados.despesa_id) + 1]?.id ?? null : null;
   await lancar(fazenda, operacao, dados, resumo);
-  despesaAberta = null;
+  despesaAberta = proxima;
   await desenharTudo(fazenda);
   if (navigator.onLine) await atualizarRebanho(fazenda);
 });

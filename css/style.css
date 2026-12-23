@@ -936,3 +936,8 @@ main:has(#tela-fazenda:not([hidden]) #fazendaPainel.pc:not([hidden])) { max-widt
 .lote-celula.lote-alto { border-color: var(--alerta); background: var(--alerta-fundo); }
 .lote-ja { color: var(--texto-suave); }
 #fazendaPainel.pc .lote-leite { max-width: 760px; }
+/* Despesas no computador (H3): lista à esquerda, revisão ao lado */
+#fazendaPainel.pc .despesas-area { display: grid; grid-template-columns: minmax(260px, 380px) minmax(0, 1fr); gap: 16px; align-items: start; }
+#fazendaPainel.pc .despesa-revisao:not([hidden]) { display: grid; gap: 8px; position: sticky; top: 12px; max-height: calc(100vh - 24px);
+  overflow: auto; padding: 12px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--fundo); }
+#fazendaPainel.pc .despesas-area .animal.escolhida { outline: 2px solid var(--verde); outline-offset: 2px; border-radius: 8px; }
