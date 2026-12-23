@@ -18,6 +18,7 @@ import { ligarRecolher, irPara } from "./recolher.js";
 import { ligarComputador } from "./computador.js";
 import { ligarPlanilhaLeite, desenharPlanilhaLeite } from "./leiteplanilha.js";
 import { ligarAnaliseLeite, desenharAnaliseLeite, esconderAnaliseLeite } from "./leiteanalise.js";
+import { ligarAnaliseRepro, desenharAnaliseRepro, esconderAnaliseRepro } from "./reproanalise.js";
 import { ligarCentros, desenharCentros } from "./centros.js";
 
 const CHAVE_PERFIL = "minha-fazenda:perfil"; // { nome, fazendas: [{id, nome}], em }
@@ -300,6 +301,7 @@ async function carregarRebanho(fazenda) {
   if (!fazenda) {
     esconderPastos();
     esconderAnaliseLeite();
+    esconderAnaliseRepro();
     esconderRelatorios();
     esconderInventario();
     esconderDietas();
@@ -369,6 +371,7 @@ async function desenharTudo(fazenda) {
   await desenharDietas(dietas);
   await desenharControleLeite();
   if (rebanho) desenharAnaliseLeite(historico || null, rebanho);
+  if (rebanho) desenharAnaliseRepro(historico || null, rebanho);
   preencherVacas(rebanho);
   await desenharPlanilhaLeite();
   preencherEvento(rebanho, cadastros);
@@ -1700,6 +1703,7 @@ ligarCentros({
 });
 
 ligarAnaliseLeite({ hoje: hojeIso, rotulo, dataBr, numBr, quando });
+ligarAnaliseRepro({ hoje: hojeIso, rotulo, dataBr, numBr, quando, categorias: CATEGORIAS });
 ligarPlanilhaLeite({
   fazenda: () => fazendaDoRebanho,
   vacas: () => vacasEmLactacao,

@@ -1460,6 +1460,27 @@
             <div id="rebanhoFichaLado" class="ficha-lado" hidden></div>
           </div>
         </div>
+        <div id="fazendaReproAnalise" class="cartao" hidden>
+          <strong>🤰 Análise da reprodução</strong>
+          <p id="reproSituacao" class="login-texto"></p>
+          <div id="reproNumeros"></div>
+          <p class="animal-cat">Clique numa situação, num mês, num tipo de cobertura ou num mês de parto para ver só ele no resto do cartão; clique de novo para voltar.</p>
+          <div id="reproFiltro" class="analise-filtro" hidden>
+            <span id="reproFiltroTexto"></span>
+            <button type="button" id="btnReproLimpar" class="secundario">✕ Limpar filtro</button>
+          </div>
+          <div class="analise-grade">
+            <section><h4 class="analise-titulo">Fêmeas em idade de reprodução, por situação hoje</h4><div id="graficoReproSituacao"></div></section>
+            <section><h4 class="analise-titulo">Partos previstos por mês</h4><div id="graficoReproPartos"></div></section>
+            <section><h4 class="analise-titulo">Coberturas por mês (12 meses)</h4><div id="graficoReproCoberturas"></div></section>
+            <section><h4 class="analise-titulo">Taxa de concepção por mês da cobertura</h4><div id="graficoReproTaxaMes"></div></section>
+            <section><h4 class="analise-titulo">Taxa de concepção por tipo de cobertura</h4><div id="graficoReproTipo"></div></section>
+          </div>
+          <details class="relat-colunas">
+            <summary>Ver as fêmeas e as coberturas em tabela</summary>
+            <div id="reproTabelas" class="analise-tabelas"></div>
+          </details>
+        </div>
         <div id="fazendaManejo" class="cartao" hidden>
           <strong>📋 Manejo: o que fazer</strong>
           <p id="manejoSituacao" class="login-texto"></p>

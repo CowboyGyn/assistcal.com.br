@@ -16,11 +16,12 @@ function svgEl(tag, attrs, pai) {
 }
 
 // marcas "redondas" do eixo Y, sempre a partir do zero
-function marcasY(max) {
+function marcasY(max, inteiro = false) {
   const topo = max > 0 ? max : 1;
   const bruto = topo / 4;
   const mag = 10 ** Math.floor(Math.log10(bruto));
-  const passo = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((p) => p >= bruto);
+  let passo = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((p) => p >= bruto);
+  if (inteiro) passo = Math.max(1, Math.round(passo)); // contagem: 0, 1, 2... (nunca 0,25)
   const fim = Math.ceil(topo / passo) * passo;
   const marcas = [];
   for (let v = 0; v <= fim + passo / 1000; v += passo) marcas.push(Number(v.toFixed(6)));
@@ -28,7 +29,7 @@ function marcasY(max) {
 }
 
 // moldura comum: área, grade do Y com os números, nome do eixo X, dica
-function moldura(caixa, { maxY, fmtY, nomeX, rotulo }) {
+function moldura(caixa, { maxY, fmtY, nomeX, rotulo, inteiro }) {
   caixa.replaceChildren();
   const largura = Math.max(280, caixa.clientWidth || 600);
   const embrulho = document.createElement("div");
@@ -41,7 +42,7 @@ function moldura(caixa, { maxY, fmtY, nomeX, rotulo }) {
   embrulho.appendChild(dica);
   caixa.appendChild(embrulho);
 
-  const marcas = marcasY(maxY);
+  const marcas = marcasY(maxY, inteiro);
   const topo = marcas.at(-1);
   const area = { x0: M.esq, x1: largura - M.dir, y0: ALTURA - M.baixo, y1: M.cima };
   const y = (v) => area.y0 - (v / topo) * (area.y0 - area.y1);
@@ -175,18 +176,22 @@ export function graficoLinha(caixa, { pontos, fmtY, rotulo, aoClicar }) {
 }
 
 // Colunas (uma por item, na ordem). pontos = [{rotulo, y, dica: [linhas]}]; datas no rótulo = "AAAA-MM-DD"
-export function graficoColunas(caixa, { pontos, fmtY, rotulo, datas = false, aoClicar }) {
+export function graficoColunas(caixa, { pontos, fmtY, rotulo, datas = false, aoClicar, inteiro = false, topoMinimo = 0 }) {
   if (!pontos.length) return vazio(caixa);
-  const m = moldura(caixa, { maxY: Math.max(...pontos.map((p) => p.y || 0)), fmtY, rotulo });
+  const m = moldura(caixa, { maxY: Math.max(topoMinimo, ...pontos.map((p) => p.y || 0)), fmtY, rotulo, inteiro });
   const faixa = (m.area.x1 - m.area.x0) / pontos.length;
   const larg = Math.min(24, faixa * 0.6);
   const meio = (i) => m.area.x0 + faixa * (i + 0.5);
   if (datas) marcasX(m, pontos.map((p) => ({ x: p.rotulo })), (iso) => meio(pontos.findIndex((p) => p.rotulo === iso)), true);
-  else
+  else {
+    // rótulo a cada `pulo` colunas quando não cabem todos (celular); o último sempre aparece
+    const pulo = Math.max(1, Math.ceil(44 / faixa));
     pontos.forEach((p, i) => {
+      if ((pontos.length - 1 - i) % pulo) return; // conta do fim: o último (mês atual) sempre aparece
       const t = svgEl("text", { x: meio(i), y: m.area.y0 + 16, "text-anchor": "middle", class: "graf-texto" }, m.svg);
       t.textContent = p.rotulo;
     });
+  }
   const colunas = pontos.map((p, i) => {
     if (p.y == null) return null;
     const x0 = meio(i) - larg / 2, topo = m.y(p.y), base = m.area.y0;
