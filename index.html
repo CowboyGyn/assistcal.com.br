@@ -1939,6 +1939,7 @@
         <div id="fazendaRelatorios" class="cartao" hidden>
           <strong>📑 Relatórios</strong>
           <p class="login-texto">Escolha um modelo ou monte o seu: assunto, colunas, filtros e ordem. Funciona sem internet (com a cópia do aparelho) e baixa uma planilha que o Excel abre.</p>
+          <div class="relat-montar">
           <label class="campo">
             <span>Modelo</span>
             <select id="relModelo"></select>
@@ -1971,13 +1972,15 @@
               <select id="relOrdemDir1" aria-label="Direção"><option value="asc">crescente</option><option value="desc">decrescente</option></select>
             </div>
           </div>
-          <p id="relSituacao" class="login-texto"></p>
-          <div id="relTabela"></div>
-          <button type="button" id="btnRelBaixar" class="primario">⬇️ Baixar planilha (Excel)</button>
           <div class="revisar-linha">
             <button type="button" id="btnRelGuardar" class="link">💾 Guardar este modelo</button>
             <button type="button" id="btnRelApagar" class="link" hidden>🗑️ Apagar este modelo</button>
           </div>
+          </div>
+          <div class="relat-resultado">
+          <p id="relSituacao" class="login-texto"></p>
+          <div id="relTabela"></div>
+          <button type="button" id="btnRelBaixar" class="primario">⬇️ Baixar planilha (Excel)</button>
           <details id="relSql" class="relat-colunas" hidden>
             <summary>🧑‍💻 Consulta SQL (só leitura, admin)</summary>
             <p class="login-texto">Precisa de internet. Só SELECT ou WITH, uma consulta por vez, até 5.000 linhas; o banco recusa qualquer gravação.</p>
@@ -1991,6 +1994,7 @@
             <div id="relSqlResultado"></div>
             <button type="button" id="btnRelSqlBaixar" class="link" hidden>⬇️ Baixar planilha (Excel)</button>
           </details>
+          </div>
         </div>
         <div id="fazendaConta" class="cartao">
           <form id="formFazendaSenha" class="cartao senha-nova" novalidate hidden>

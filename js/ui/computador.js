@@ -5,6 +5,7 @@ import { $ } from "./comum.js";
 
 const LARGO = matchMedia("(min-width: 1100px)");
 const CHAVE = "minha-fazenda:aba-pc";
+const CHAVE_CHEIA = "minha-fazenda:tela-cheia";
 
 // a ordem dos cartões aqui é a ordem na tela do computador
 export const SECOES = [
@@ -48,6 +49,29 @@ function secaoTemCartao(secao) {
   });
 }
 
+// Tela cheia: esconde o fichário e a seção usa a largura toda (bom para relatórios e DRE)
+function lerCheia() {
+  try {
+    return localStorage.getItem(CHAVE_CHEIA) === "1";
+  } catch {
+    return false;
+  }
+}
+function telaCheia(ligar) {
+  painel.classList.toggle("tela-cheia", ligar);
+  const botao = fichario?.querySelector("[data-tela-cheia]");
+  if (botao) {
+    botao.textContent = ligar ? "↙ Sair da tela cheia (Esc)" : "⛶ Tela cheia";
+    botao.title = ligar ? "Volta o menu das seções" : "Esconde o menu das seções e usa a tela toda";
+  }
+  try {
+    if (ligar) localStorage.setItem(CHAVE_CHEIA, "1");
+    else localStorage.removeItem(CHAVE_CHEIA);
+  } catch {
+    // só não lembra
+  }
+}
+
 function desenharFichario() {
   if (!fichario) return;
   const visiveis = SECOES.filter(secaoTemCartao);
@@ -84,12 +108,19 @@ export function ligarComputador() {
   fichario = document.createElement("nav");
   fichario.className = "fichario-pc";
   fichario.setAttribute("aria-label", "Seções do Minha Fazenda");
-  fichario.innerHTML = SECOES.map((s) => `<button type="button" class="aba-fichario" data-aba="${s.id}">${s.nome}</button>`).join("");
+  fichario.innerHTML = SECOES.map((s) => `<button type="button" class="aba-fichario" data-aba="${s.id}">${s.nome}</button>`).join("") +
+    `<button type="button" class="btn-tela-cheia" data-tela-cheia></button>`;
   painel.prepend(fichario);
   fichario.addEventListener("click", (e) => {
+    if (e.target.closest("[data-tela-cheia]")) return telaCheia(!painel.classList.contains("tela-cheia"));
     const aba = e.target.closest("[data-aba]")?.dataset.aba;
     if (aba) escolherAba(aba);
   });
+  // Esc sai da tela cheia (a não ser que esteja digitando num campo)
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && painel.classList.contains("tela-cheia") && !e.target.closest("input, select, textarea")) telaCheia(false);
+  });
+  telaCheia(lerCheia());
 
   // atalho de um cartão para outro (ex.: Manejo → ficha no Rebanho): abre a seção do destino
   painel.addEventListener("fazenda:mostrar", (e) => {

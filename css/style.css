@@ -742,6 +742,38 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 .senha-nova { margin: 12px 0; }
 #fazendaPainel .link { display: block; margin: 12px auto; }
 .rebanho-topo { display: flex; align-items: center; justify-content: space-between; }
+/* Relatórios e Gerencial no computador (H5): tabela grande à esquerda, montar à direita; saldos ao lado do DRE */
+.relat-montar, .relat-resultado { display: grid; gap: 12px; min-width: 0; }
+/* a tabela larga rola para o lado DENTRO da coluna dela (sem isso ela esticava a coluna e passava por baixo do quadro montar) */
+.relat-montar > *, .relat-resultado > * { min-width: 0; max-width: 100%; }
+#fazendaPainel.pc .relat-montar { z-index: 1; }
+#fazendaPainel.pc .relat-montar .revisar-linha { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; }
+#fazendaPainel.pc .relat-montar .revisar-linha > .link { margin: 4px 0; text-align: left; }
+#fazendaPainel.pc #fazendaRelatorios:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px 20px; align-items: start; }
+#fazendaPainel.pc #fazendaRelatorios > :not(.relat-montar, .relat-resultado) { grid-column: 1 / -1; }
+#fazendaPainel.pc #fazendaRelatorios > .relat-resultado { grid-column: 1; grid-row: 3; }
+#fazendaPainel.pc #fazendaRelatorios > .relat-montar { grid-column: 2; grid-row: 3; position: sticky; top: calc(var(--topo-alto) + 12px);
+  max-height: calc(100vh - var(--topo-alto) - 24px); overflow: auto; padding: 12px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--fundo); }
+#fazendaPainel.pc .relat-montar .campo { max-width: none; }
+#fazendaPainel.pc .relat-montar .relat-lista { grid-template-columns: 1fr; }
+#fazendaPainel.pc .relat-resultado .relat-rolar { max-height: calc(100vh - var(--topo-alto) - 200px); }
+#fazendaPainel.pc .relat-resultado .tabela-relat { font-size: 0.88rem; }
+#fazendaPainel.pc .relat-resultado .tabela-relat th, #fazendaPainel.pc .relat-resultado .tabela-relat td { padding: 6px 10px; }
+#fazendaPainel.pc #fazendaGerencial:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 12px 24px; align-items: start; }
+#fazendaPainel.pc #fazendaGerencial > * { grid-column: 1 / -1; }
+#fazendaPainel.pc #fazendaGerencial > #gerencialSaldos { grid-column: 1; grid-row: 3 / span 2; }
+#fazendaPainel.pc #fazendaGerencial > #gerencialMesCampo { grid-column: 2; grid-row: 3; }
+#fazendaPainel.pc #fazendaGerencial > #gerencialDre { grid-column: 2; grid-row: 4; }
+/* Tela cheia (H5): some o fichário, a seção usa a tela toda; o botão fica no canto */
+.btn-tela-cheia { margin-top: 10px; font: inherit; font-size: 0.95rem; cursor: pointer; color: var(--texto-suave); background: none;
+  border: 1px dashed var(--borda); border-radius: 10px; padding: 8px 12px; text-align: left; }
+.btn-tela-cheia:hover { color: var(--texto); border-color: var(--verde); }
+main:has(#fazendaPainel.pc.tela-cheia:not([hidden])) { max-width: none; }
+#fazendaPainel.pc.tela-cheia { grid-template-columns: minmax(0, 1fr); }
+#fazendaPainel.pc.tela-cheia > * { grid-column: 1; }
+#fazendaPainel.pc.tela-cheia > .fichario-pc { position: fixed; top: auto; right: 16px; bottom: 16px; z-index: 3; padding: 0; grid-row: auto; }
+#fazendaPainel.pc.tela-cheia > .fichario-pc .aba-fichario { display: none; }
+#fazendaPainel.pc.tela-cheia .btn-tela-cheia { margin: 0; background: var(--fundo); border-style: solid; box-shadow: 0 2px 10px rgb(0 0 0 / 0.25); }
 /* Rebanho no computador (H4): tabela à esquerda, ficha ao lado */
 /* altura da barra verde do topo (fica parada): o que rola até um animal ou cartão para logo abaixo dela */
 :root { --topo-alto: calc(72px + env(safe-area-inset-top)); }

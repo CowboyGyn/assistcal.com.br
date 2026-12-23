@@ -16,6 +16,7 @@ let quando = null; // data da cópia mais velha usada
 let financeiro = false;
 let modelo = null; // { assunto, colunas, filtros, ordem, tipos }
 let escolhido = ""; // valor do #relModelo
+let alterado = ""; // nome do modelo pronto que a pessoa mudou (continua aparecendo como "✏️ nome (alterado)")
 let ligado = false;
 
 const hojeIso = () => {
@@ -73,6 +74,7 @@ function preencherModelos() {
   const prontos = PRONTOS.map((p, i) => ({ p, i })).filter(({ p }) => !ASSUNTOS[p.assunto].financeiro || financeiro);
   const meus = lerGuardados().map((p, i) => ({ p, i })).filter(({ p }) => ASSUNTOS[p.assunto] && (!ASSUNTOS[p.assunto].financeiro || financeiro));
   $("relModelo").innerHTML = `<option value="">— montar do zero —</option>
+    ${alterado ? `<option value="alt">✏️ ${escapar(alterado)} (alterado)</option>` : ""}
     <optgroup label="Prontos">${prontos.map(({ p, i }) => `<option value="p${i}">${escapar(p.nome)}</option>`).join("")}</optgroup>
     ${meus.length ? `<optgroup label="Guardados neste aparelho">${meus.map(({ p, i }) => `<option value="m${i}">${escapar(p.nome)}</option>`).join("")}</optgroup>` : ""}`;
   $("relModelo").value = [...$("relModelo").options].some((o) => o.value === escolhido) ? escolhido : "";
@@ -164,7 +166,12 @@ function desenharResultado() {
 
 // ---------- o que a pessoa mexe ----------
 function mudou() {
-  escolhido = escolhido.startsWith("m") ? escolhido : ""; // mexeu num pronto = virou "do zero"
+  // mexeu num pronto: vira uma cópia "alterada" (o pronto continua igual); guardado continua o mesmo
+  if (escolhido.startsWith("p")) {
+    alterado = PRONTOS[Number(escolhido.slice(1))].nome;
+    escolhido = "alt";
+    preencherModelos();
+  }
   $("relModelo").value = escolhido;
   desenharResultado();
 }
@@ -173,6 +180,9 @@ function ligar() {
   ligado = true;
   $("relModelo").addEventListener("change", () => {
     escolhido = $("relModelo").value;
+    if (escolhido === "alt") return; // já é o que está na tela
+    alterado = "";
+    preencherModelos();
     if (!escolhido) modelo = doZero(modelo.assunto);
     else if (escolhido.startsWith("p")) modelo = copiaDoModelo(PRONTOS[Number(escolhido.slice(1))]);
     else modelo = copiaDoModelo(lerGuardados()[Number(escolhido.slice(1))]);
@@ -180,6 +190,7 @@ function ligar() {
   });
   $("relAssunto").addEventListener("change", () => {
     escolhido = "";
+    alterado = "";
     modelo = doZero($("relAssunto").value);
     preencherModelos();
     desenharTudo();
@@ -264,7 +275,7 @@ function baixar() {
 function guardar() {
   const lista = lerGuardados();
   const atual = escolhido.startsWith("m") ? lista[Number(escolhido.slice(1))] : null;
-  const nome = (prompt("Nome do modelo (fica guardado neste aparelho):", atual?.nome ?? "") || "").trim();
+  const nome = (prompt("Nome do modelo (fica guardado neste aparelho):", atual?.nome ?? (alterado ? `${alterado} (meu)` : "")) || "").trim();
   if (!nome) return;
   const novo = { nome, ...JSON.parse(JSON.stringify(modelo)) };
   const igual = lista.findIndex((m) => m.nome.toLowerCase() === nome.toLowerCase());
@@ -276,6 +287,7 @@ function guardar() {
     lista.push(novo);
     escolhido = `m${lista.length - 1}`;
   }
+  alterado = "";
   localStorage.setItem(GUARDADOS, JSON.stringify(lista));
   preencherModelos();
   desenharTudo();
