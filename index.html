@@ -1481,6 +1481,26 @@
             <div id="reproTabelas" class="analise-tabelas"></div>
           </details>
         </div>
+        <div id="fazendaRecriaAnalise" class="cartao" hidden>
+          <strong>📊 Análise do rebanho e da recria</strong>
+          <p id="recriaSituacao" class="login-texto"></p>
+          <div id="recriaNumeros"></div>
+          <p class="animal-cat">Clique numa categoria, num mês de nascimento ou num ponto (animal) para ver só ele no resto do cartão; clique de novo para voltar.</p>
+          <div id="recriaFiltro" class="analise-filtro" hidden>
+            <span id="recriaFiltroTexto"></span>
+            <button type="button" id="btnRecriaLimpar" class="secundario">✕ Limpar filtro</button>
+          </div>
+          <div class="analise-grade">
+            <section><h4 class="analise-titulo">Animais por categoria hoje</h4><div id="graficoRecriaCategorias"></div></section>
+            <section><h4 class="analise-titulo">Nascimentos por mês (animais ativos, 12 meses)</h4><div id="graficoRecriaNascimentos"></div></section>
+            <section><h4 class="analise-titulo">Fêmeas da recria: peso em % do adulto pela idade</h4><div id="graficoRecriaCurva"></div></section>
+            <section><h4 class="analise-titulo">Ganho de peso por dia (GMD) por categoria, 90 dias</h4><div id="graficoRecriaGmd"></div></section>
+          </div>
+          <details class="relat-colunas">
+            <summary>Ver os animais em tabela</summary>
+            <div id="recriaTabela"></div>
+          </details>
+        </div>
         <div id="fazendaManejo" class="cartao" hidden>
           <strong>📋 Manejo: o que fazer</strong>
           <p id="manejoSituacao" class="login-texto"></p>

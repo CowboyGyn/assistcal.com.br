@@ -29,7 +29,7 @@ function marcasY(max, inteiro = false) {
 }
 
 // moldura comum: área, grade do Y com os números, nome do eixo X, dica
-function moldura(caixa, { maxY, fmtY, nomeX, rotulo, inteiro }) {
+function moldura(caixa, { maxY, fmtY, nomeX, rotulo, inteiro, baixo = M.baixo }) {
   caixa.replaceChildren();
   const largura = Math.max(280, caixa.clientWidth || 600);
   const embrulho = document.createElement("div");
@@ -44,7 +44,7 @@ function moldura(caixa, { maxY, fmtY, nomeX, rotulo, inteiro }) {
 
   const marcas = marcasY(maxY, inteiro);
   const topo = marcas.at(-1);
-  const area = { x0: M.esq, x1: largura - M.dir, y0: ALTURA - M.baixo, y1: M.cima };
+  const area = { x0: M.esq, x1: largura - M.dir, y0: ALTURA - baixo, y1: M.cima };
   const y = (v) => area.y0 - (v / topo) * (area.y0 - area.y1);
   for (const v of marcas) {
     svgEl("line", { x1: area.x0, x2: area.x1, y1: y(v), y2: y(v), class: "graf-grade" }, svg);
@@ -178,18 +178,24 @@ export function graficoLinha(caixa, { pontos, fmtY, rotulo, aoClicar }) {
 // Colunas (uma por item, na ordem). pontos = [{rotulo, y, dica: [linhas]}]; datas no rótulo = "AAAA-MM-DD"
 export function graficoColunas(caixa, { pontos, fmtY, rotulo, datas = false, aoClicar, inteiro = false, topoMinimo = 0 }) {
   if (!pontos.length) return vazio(caixa);
-  const m = moldura(caixa, { maxY: Math.max(topoMinimo, ...pontos.map((p) => p.y || 0)), fmtY, rotulo, inteiro });
+  const duasLinhas = !datas && pontos.some((p) => String(p.rotulo).includes("\n"));
+  const m = moldura(caixa, { maxY: Math.max(topoMinimo, ...pontos.map((p) => p.y || 0)), fmtY, rotulo, inteiro, baixo: duasLinhas ? 44 : M.baixo });
   const faixa = (m.area.x1 - m.area.x0) / pontos.length;
   const larg = Math.min(24, faixa * 0.6);
   const meio = (i) => m.area.x0 + faixa * (i + 0.5);
   if (datas) marcasX(m, pontos.map((p) => ({ x: p.rotulo })), (iso) => meio(pontos.findIndex((p) => p.rotulo === iso)), true);
   else {
-    // rótulo a cada `pulo` colunas quando não cabem todos (celular); o último sempre aparece
-    const pulo = Math.max(1, Math.ceil(44 / faixa));
+    // rótulo a cada `pulo` colunas quando não cabem todos (celular); o último sempre aparece.
+    // "\n" no rótulo = duas linhas (nomes compridos); a largura vem da linha mais comprida
+    const maiorLinha = Math.max(...pontos.flatMap((p) => String(p.rotulo).split("\n").map((l) => l.length)));
+    const pulo = Math.max(1, Math.ceil(Math.max(44, maiorLinha * 6 + 4) / faixa));
     pontos.forEach((p, i) => {
       if ((pontos.length - 1 - i) % pulo) return; // conta do fim: o último (mês atual) sempre aparece
       const t = svgEl("text", { x: meio(i), y: m.area.y0 + 16, "text-anchor": "middle", class: "graf-texto" }, m.svg);
-      t.textContent = p.rotulo;
+      String(p.rotulo).split("\n").forEach((linha, k) => {
+        const ts = svgEl("tspan", { x: meio(i), dy: k ? 14 : 0 }, t);
+        ts.textContent = linha;
+      });
     });
   }
   const colunas = pontos.map((p, i) => {
@@ -227,9 +233,15 @@ export function graficoColunas(caixa, { pontos, fmtY, rotulo, datas = false, aoC
 }
 
 // Pontos (x, y numéricos). pontos = [{x, y, dica: [linhas]}]
-export function graficoPontos(caixa, { pontos, fmtY, fmtX, nomeX, rotulo, maxX, aoClicar }) {
+// linhaY = {y, texto}: uma linha tracejada de referência (ex.: a meta), com o nome na ponta
+export function graficoPontos(caixa, { pontos, fmtY, fmtX, nomeX, rotulo, maxX, aoClicar, topoMinimo = 0, linhaY = null }) {
   if (!pontos.length) return vazio(caixa);
-  const m = moldura(caixa, { maxY: Math.max(...pontos.map((p) => p.y)), fmtY, nomeX, rotulo });
+  const m = moldura(caixa, { maxY: Math.max(topoMinimo, linhaY?.y ?? 0, ...pontos.map((p) => p.y)), fmtY, nomeX, rotulo });
+  if (linhaY) {
+    svgEl("line", { x1: m.area.x0, x2: m.area.x1, y1: m.y(linhaY.y), y2: m.y(linhaY.y), class: "graf-meta" }, m.svg);
+    const t = svgEl("text", { x: m.area.x1, y: m.y(linhaY.y) - 5, "text-anchor": "end", class: "graf-texto" }, m.svg);
+    t.textContent = linhaY.texto;
+  }
   const marcas = marcasY(maxX ?? Math.max(...pontos.map((p) => p.x)));
   const topoX = marcas.at(-1);
   const x = (v) => m.area.x0 + (v / topoX) * (m.area.x1 - m.area.x0);

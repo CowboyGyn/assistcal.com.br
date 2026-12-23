@@ -11,7 +11,7 @@ const CHAVE_CHEIA = "minha-fazenda:tela-cheia";
 export const SECOES = [
   { id: "inicio", nome: "🏠 Início", cartoes: ["fazendaCabeca", "fazendaSync", "fazendaVoz"] },
   { id: "leite", nome: "🥛 Leite", cartoes: ["fazendaLeiteLote", "formLeite", "fazendaLeite", "fazendaLeiteAnalise"] },
-  { id: "rebanho", nome: "🐄 Rebanho", cartoes: ["fazendaRebanho", "fazendaManejo", "fazendaReproAnalise", "formEvento", "formSanidade"] },
+  { id: "rebanho", nome: "🐄 Rebanho", cartoes: ["fazendaRebanho", "fazendaManejo", "fazendaReproAnalise", "fazendaRecriaAnalise", "formEvento", "formSanidade"] },
   { id: "pastos", nome: "🌱 Pastos e lotes", cartoes: ["fazendaPastos", "fazendaSolo", "fazendaLotes"] },
   { id: "dietas", nome: "🥗 Dietas", cartoes: ["fazendaDietasUso", "fazendaDieta", "fazendaAlimentos"] },
   { id: "financeiro", nome: "💰 Financeiro",

@@ -755,6 +755,7 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 .graf-linha { fill: none; stroke: var(--serie-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .graf-area { fill: var(--serie-1); opacity: 0.1; }
 .graf-ponto { fill: var(--serie-1); stroke: var(--superficie); stroke-width: 2; }
+.graf-meta { stroke: var(--texto-suave); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .graf-ponto.ativa { stroke: var(--texto); }
 .graf-coluna { fill: var(--serie-1); }
 .graf-coluna.ativa { opacity: 0.75; }

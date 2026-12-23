@@ -52,6 +52,8 @@ const ARQUIVOS = [
   "js/fazenda/leiteanalise.js",
   "js/fazenda/reproanalise.js",
   "js/ui/reproanalise.js",
+  "js/fazenda/recriaanalise.js",
+  "js/ui/recriaanalise.js",
   "js/ui/centros.js",
   "js/fazenda/leitelote.js",
   "js/migrar.js",
