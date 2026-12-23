@@ -43,6 +43,7 @@ const ARQUIVOS = [
   "js/ui/solo.js",
   "js/ui/relatorios.js",
   "js/ui/inventario.js",
+  "js/ui/dietas.js",
   "js/calc/rebanho.js",
   "js/calc/previsao.js",
   "js/calc/corte.js",

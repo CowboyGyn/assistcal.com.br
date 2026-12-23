@@ -1602,6 +1602,72 @@
           </form>
           <p id="okLotes" class="aviso ok" hidden></p>
         </div>
+        <div id="fazendaAlimentos" class="cartao" hidden>
+          <strong>🌾 Alimentos da fazenda</strong>
+          <p class="login-texto">Os alimentos que a fazenda usa nas dietas, com a composição (% da MS) e o preço por kg de <b>matéria natural</b> (como compra ou como sai do silo).</p>
+          <div id="alimentosLista" class="rebanho-lista"></div>
+          <p id="alimentosCopia" class="animal-cat"></p>
+          <button type="button" id="btnNovoAlimento" class="secundario">➕ Novo alimento</button>
+
+          <form id="formAlimento" class="pastos-form" novalidate hidden>
+            <strong>➕ Novo alimento</strong>
+            <input name="id" type="hidden">
+            <label class="campo"><span>Da tabela NASEM (já vem com a composição)</span><select name="base"></select></label>
+            <p id="alimentoNota" class="animal-cat"></p>
+            <label class="campo"><span>Nome</span><input name="nome" type="text" maxlength="60" autocomplete="off" placeholder="ex.: Silagem de milho safra 2026"></label>
+            <label class="campo"><span>Tipo</span><select name="tipo">
+              <option value="volumoso">Volumoso</option>
+              <option value="concentrado">Concentrado</option>
+              <option value="mineral">Mineral</option>
+            </select></label>
+            <p class="animal-cat">Tem análise de laboratório? Troque pelos números do laudo (a silagem de cada safra muda).</p>
+            <div class="revisar-linha">
+              <label class="campo"><span>MS (% da MN)</span><input name="ms_pct" type="text" inputmode="decimal" autocomplete="off"></label>
+              <label class="campo"><span>PB (% MS)</span><input name="pb_pct" type="text" inputmode="decimal" autocomplete="off"></label>
+              <label class="campo"><span>NDT (% MS)</span><input name="ndt_pct" type="text" inputmode="decimal" autocomplete="off"></label>
+            </div>
+            <div class="revisar-linha">
+              <label class="campo"><span>FDN (% MS)</span><input name="fdn_pct" type="text" inputmode="decimal" autocomplete="off"></label>
+              <label class="campo"><span>EE (% MS)</span><input name="ee_pct" type="text" inputmode="decimal" autocomplete="off"></label>
+              <label class="campo"><span>Amido (% MS, opcional)</span><input name="amido_pct" type="text" inputmode="decimal" autocomplete="off"></label>
+            </div>
+            <div class="revisar-linha">
+              <label class="campo"><span>Cálcio (% MS)</span><input name="ca_pct" type="text" inputmode="decimal" autocomplete="off"></label>
+              <label class="campo"><span>Fósforo (% MS)</span><input name="p_pct" type="text" inputmode="decimal" autocomplete="off"></label>
+            </div>
+            <div class="revisar-linha">
+              <label class="campo"><span>Inclusão mínima (% MS, opcional)</span><input name="min_pct" type="text" inputmode="decimal" autocomplete="off"></label>
+              <label class="campo"><span>Inclusão máxima (% MS, opcional)</span><input name="max_pct" type="text" inputmode="decimal" autocomplete="off"></label>
+            </div>
+            <label class="campo"><span>Análise (opcional)</span><input name="analise" type="text" maxlength="120" placeholder="ex.: Laboratório X, amostra de 10/12/2026"></label>
+            <div id="alimentoPrecoNovo" class="revisar-linha">
+              <label class="campo"><span>Preço (R$ por kg de MN, opcional)</span><input name="preco" type="text" inputmode="decimal" autocomplete="off" placeholder="ex.: 0,35"></label>
+              <label class="campo"><span>Preço desde</span><input name="preco_desde" type="date"></label>
+            </div>
+            <p id="erroAlimento" class="erro" role="alert" hidden></p>
+            <div class="san-botoes">
+              <button type="submit" class="primario">Salvar alimento</button>
+              <button type="button" id="btnCancelarAlimento" class="link">Cancelar</button>
+            </div>
+          </form>
+
+          <form id="formPrecoAlimento" class="pastos-form" novalidate hidden>
+            <strong>💲 Preço</strong>
+            <input name="alimento_id" type="hidden">
+            <p id="precoAtual" class="animal-cat"></p>
+            <div class="revisar-linha">
+              <label class="campo"><span>Preço (R$ por kg de MN)</span><input name="preco" type="text" inputmode="decimal" autocomplete="off"></label>
+              <label class="campo"><span>Vale desde</span><input name="vale_desde" type="date"></label>
+            </div>
+            <p class="animal-cat">Comprou em saco? Divida o preço do saco pelos kg (ex.: R$ 90 ÷ 40 kg = 2,25).</p>
+            <p id="erroPrecoAlimento" class="erro" role="alert" hidden></p>
+            <div class="san-botoes">
+              <button type="submit" class="primario">Salvar preço</button>
+              <button type="button" id="btnCancelarPreco" class="link">Cancelar</button>
+            </div>
+          </form>
+          <p id="okAlimentos" class="aviso ok" hidden></p>
+        </div>
         <form id="formDespesa" class="cartao" novalidate hidden>
           <strong>🧾 Lançar despesa sem nota</strong>
           <p class="login-texto">Entra <b>pendente</b>: o financeiro confere e aprova. Não sabe a conta ou o centro? Deixe "o financeiro escolhe".</p>

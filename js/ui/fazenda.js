@@ -13,6 +13,7 @@ import { pegarLocal, gpsLigado, ligarGps } from "../fazenda/gps.js";
 import { ligarPastos, desenharPastos, esconderPastos } from "./pastos.js";
 import { desenharRelatorios, esconderRelatorios } from "./relatorios.js";
 import { ligarInventario, desenharInventario, esconderInventario } from "./inventario.js";
+import { ligarDietas, desenharDietas, esconderDietas } from "./dietas.js";
 
 const CHAVE_PERFIL = "minha-fazenda:perfil"; // { nome, fazendas: [{id, nome}], em }
 const CHAVE_ESCOLHIDA = "minha-fazenda:fazenda"; // id da fazenda escolhida
@@ -294,6 +295,7 @@ async function carregarRebanho(fazenda) {
     esconderPastos();
     esconderRelatorios();
     esconderInventario();
+    esconderDietas();
     return;
   }
   if (fazendaDoRebanho !== fazenda) {
@@ -337,11 +339,11 @@ async function atualizarRebanho(fazenda) {
 // Desenha tudo a partir das cópias do aparelho (não precisa de internet).
 async function desenharTudo(fazenda) {
   const lerCopia = (f, assunto) => ler(f, assunto).catch(() => undefined);
-  const [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos, fluxo, recados, pastos, inventario] = await Promise.all([
+  const [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos, fluxo, recados, pastos, inventario, dietas] = await Promise.all([
     lerCopia(fazenda, "rebanho"), lerCopia(fazenda, "despesas"), lerCopia(GERAL, "plano"), lerCopia(fazenda, "cadastros"),
     lerCopia(fazenda, "gerencial"), lerCopia(fazenda, "novidades"), lerCopia(fazenda, "historico"), lerCopia(fazenda, "manejo"),
     lerCopia(fazenda, "gastos"), lerCopia(fazenda, "fluxo"), lerCopia(fazenda, "recados"), lerCopia(fazenda, "pastos"),
-    lerCopia(fazenda, "inventario"),
+    lerCopia(fazenda, "inventario"), lerCopia(fazenda, "dietas"),
   ]);
   if (fazendaDoRebanho !== fazenda) return; // trocou de fazenda no meio
   await desenharFila();
@@ -352,6 +354,7 @@ async function desenharTudo(fazenda) {
   desenharRebanho(rebanho);
   desenharManejo(manejo);
   await desenharPastos(pastos, rebanho);
+  await desenharDietas(dietas);
   await desenharControleLeite();
   preencherVacas(rebanho);
   preencherEvento(rebanho, cadastros);
@@ -1421,6 +1424,15 @@ ligarInventario({
       // sem internet ou erro: fica a cópia de antes
     }
     if (f === fazendaDoRebanho) desenharInventario(await ler(f, "inventario").catch(() => undefined));
+  },
+});
+
+// Dietas (script 83) moram em dietas.js.
+ligarDietas({
+  fazenda: () => fazendaDoRebanho,
+  depoisDeLancar: async () => {
+    await desenharFila();
+    if (navigator.onLine) await atualizarRebanho(fazendaDoRebanho);
   },
 });
 

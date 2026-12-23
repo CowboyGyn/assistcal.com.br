@@ -146,6 +146,14 @@ export async function baixarInventario(fazenda) {
   return inventario;
 }
 
+// Dietas (script 83): alimentos da fazenda, lotes com os números para a formulação e o histórico.
+// Quem não vê custo recebe sem preços (o funcionário vê só os kg).
+export async function baixarDietas(fazenda) {
+  const dietas = await chamar("dietas_app", { p_fazenda_id: fazenda });
+  await guardar(fazenda, "dietas", dietas);
+  return dietas;
+}
+
 export async function baixarTudo(fazenda) {
   const resultados = await Promise.allSettled([
     baixarRebanho(fazenda),
@@ -159,6 +167,7 @@ export async function baixarTudo(fazenda) {
     baixarRecados(fazenda),
     baixarPastos(fazenda),
     baixarInventario(fazenda),
+    baixarDietas(fazenda),
   ]);
   return resultados.filter((r) => r.status === "rejected").map((r) => r.reason);
 }
