@@ -1,0 +1,36 @@
+# Publica o app no endereço próprio https://assistcal.com.br/ (GitHub Pages pelo Actions).
+# O mesmo código vai também para os repositórios antigos (ateg-cal e assist-cal), que publicam
+# direto do ramo main: lá esta automação é PULADA (linha "if" abaixo). O domínio fica guardado nas
+# configurações do repositório assistcal.com.br (Settings → Pages), por isso não existe arquivo CNAME
+# no código: com ele, os endereços antigos tentariam usar o mesmo domínio.
+name: Publicar no assistcal.com.br
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    if: github.repository == 'CowboyGyn/assistcal.com.br'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacao.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: publicacao
+        uses: actions/deploy-pages@v4
