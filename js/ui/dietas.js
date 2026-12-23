@@ -5,6 +5,8 @@
 // (+ técnico financeiro). O funcionário NÃO vê este cartão (ele vê só os kg da dieta, na D3).
 // D2: 🥗 Nova dieta — escolhe o lote (peso, leite, DEL e primíparas vêm do rebanho), formula (a conta
 // da calculadora, js/calc/formulacao.js) ou informa a dieta que já usa (o app confere) e salva.
+// D3: 📋 Dietas em uso — quanto dar de cada alimento (kg por animal e do lote HOJE), para todos;
+// custo só para quem vê custo (o funcionário vê só os kg); dietas anteriores; anular a mais recente.
 // Tudo entra na fila e sobe pelo executar_app: funciona sem internet.
 // Quem chama: fazenda.js (ligarDietas uma vez; desenharDietas a cada redesenho).
 import { $, escapar, numero } from "./comum.js";
@@ -63,11 +65,13 @@ export async function desenharDietas(dietas) {
     (i) => i.usuario === eu && i.fazenda === fazenda && i.situacao === "pendente" && OPERACOES.has(i.operacao));
   desenharAlimentos();
   desenharNovaDieta();
+  desenharDietasUso();
 }
 
 export function esconderDietas() {
   $("fazendaAlimentos").hidden = true;
   $("fazendaDieta").hidden = true;
+  $("fazendaDietasUso").hidden = true;
 }
 
 async function depois(idOk) {
@@ -651,4 +655,101 @@ $("dietaResultado").addEventListener("click", umDeCadaVez(async (e) => {
   await lancar(ctx.fazenda(), "dieta_salvar", dados, `🥗 Dieta ${dados.nome ? `"${dados.nome}" ` : ""}do ${quem} desde ${dataBr(dados.vale_desde)}`);
   fecharDieta();
   await depois("okDieta");
+}));
+
+// ---------- 📋 Dietas em uso e histórico (D3) ----------
+
+const NOME_CATEGORIA = { lactacao: "Vacas em lactação", seca: "Vacas secas", novilha: "Novilhas" };
+const NOME_MODO = { formulada: "formulada pelo app", informada: "informada (a que a fazenda usa)" };
+
+// para quem é a dieta e quantos animais tem HOJE (o lote muda; a dieta guarda os da data)
+function paraQuem(d) {
+  if (d.lote_id) {
+    const l = lote(d.lote_id);
+    return { titulo: `🐮 ${escapar(d.lote || l?.nome || `lote nº ${d.lote_id}`)}`, hoje: l ? l.animais : null, loteAtivo: !!l };
+  }
+  return { titulo: `🐄 ${NOME_CATEGORIA[d.categoria]} (sem lote)`, hoje: copia.grupos?.[d.categoria]?.animais ?? null, loteAtivo: true };
+}
+
+function tabelaItens(d, animais) {
+  const itens = d.itens || [];
+  const total = itens.reduce((s, i) => s + Number(i.kg_mn), 0);
+  const totalMs = itens.reduce((s, i) => s + Number(i.kg_ms), 0);
+  const lote = animais ? `<th>Lote (${animais})</th>` : "";
+  return `<div class="tabela-rolar"><table><thead><tr><th>Alimento</th><th>kg/animal</th>${lote}<th>% MS</th></tr></thead><tbody>
+    ${itens.map((i) => `<tr><td>${escapar(i.nome)}</td><td><b>${n(i.kg_mn, 2)}</b></td>${animais ? `<td>${n(i.kg_mn * animais, 1)}</td>` : ""}<td>${n(i.pct_ms, 1)}%</td></tr>`).join("")}
+    </tbody><tfoot><tr><td>Total</td><td>${n(total, 2)}</td>${animais ? `<td>${n(total * animais, 1)}</td>` : ""}<td>${n(totalMs, 1)} kg MS</td></tr></tfoot></table></div>`;
+}
+
+function linhaCusto(d) {
+  const c = d.custo;
+  if (!c) return ""; // não vê custo (ou não veio)
+  if (c.custo_animal_dia == null) return `<p class="animal-alerta">💲 Sem custo: algum alimento estava sem preço.</p>`;
+  const partes = [`💲 ${reais(c.custo_animal_dia)} por animal/dia`];
+  if (c.custo_lote_dia != null) partes.push(`${reais(c.custo_lote_dia)} o lote (${d.animais} animais na data)`);
+  if (c.custo_litro != null) partes.push(`${reais(c.custo_litro, 3)} de alimento por litro`);
+  if (c.preco_leite != null) partes.push(`leite a ${reais(c.preco_leite)}/L`);
+  return `<p class="animal-cat">${partes.join(" · ")}</p>`;
+}
+
+function desenharDietasUso() {
+  const cartao = $("fazendaDietasUso");
+  cartao.hidden = !copia;
+  if (!copia) return;
+  const dietas = copia.dietas || [];
+  const emUso = dietas.filter((d) => !d.vale_ate);
+  const anulando = new Set(pendentes.filter((i) => i.operacao === "dieta_anular").map((i) => i.dados.id));
+  const novas = pendentes.filter((i) => i.operacao === "dieta_salvar");
+  const pode = !!copia.pode_registrar;
+  let html = emUso.map((d) => {
+    const q = paraQuem(d);
+    const leite = d.leite_previsto_kg != null ? ` · leite previsto ${n(d.leite_previsto_kg, 1)} kg (${n(d.leite_previsto_kg / KG_POR_LITRO, 1)} L)` : "";
+    const ganho = d.ganho_previsto_kg != null ? ` · ganho previsto ${n(d.ganho_previsto_kg, 2)} kg/dia` : "";
+    const alertas = (d.alertas || []).map((t) => `<p class="animal-alerta">${escapar(t)}</p>`).join("");
+    const acao = anulando.has(d.id) ? `<p class="animal-cat">⏳ anulação esperando subir</p>`
+      : pode ? `<button type="button" class="link" data-dieta-anular="${d.id}">Anular esta dieta</button>` : "";
+    return `<div class="animal">
+      <p><b>${q.titulo}</b>${d.nome ? ` · ${escapar(d.nome)}` : ""}</p>
+      <p class="animal-cat">Desde ${dataBr(d.vale_desde)} · nº ${d.id} · ${NOME_MODO[d.modo]} · ${d.atende ? "✅ atende" : "⚠️ não atende"}${leite}${ganho}</p>
+      ${tabelaItens(d, q.hoje)}
+      ${q.hoje != null && d.animais != null && q.hoje !== d.animais ? `<p class="animal-cat">O lote tinha ${d.animais} animais quando a dieta começou; hoje tem ${q.hoje}: a coluna do lote é pelos de hoje.</p>` : ""}
+      ${linhaCusto(d)}${alertas}
+      ${d.observacoes ? `<p class="animal-cat">📝 ${escapar(d.observacoes)}</p>` : ""}
+      <p class="animal-cat">Feita por ${escapar(d.quem || "?")} em ${new Date(d.registrado_em).toLocaleDateString("pt-BR")}.</p>
+      ${acao}</div>`;
+  }).join("");
+  if (novas.length) html += `<p class="animal-cat">⏳ Esperando subir: ${novas.map((i) => escapar(i.resumo)).join("; ")}.</p>`;
+  if (!emUso.length && !novas.length) {
+    html = `<p class="animal-cat">Nenhuma dieta registrada ainda.${pode ? " Use o cartão 🥗 Nova dieta acima." : ""}</p>`;
+  }
+  $("dietasUsoLista").innerHTML = html;
+
+  const antigas = dietas.filter((d) => d.vale_ate);
+  $("dietasHistorico").hidden = !antigas.length;
+  $("dietasHistoricoLista").innerHTML = `<div class="solo-hist">${antigas.map((d) => {
+    const q = paraQuem(d);
+    const itens = (d.itens || []).map((i) => `${escapar(i.nome)} ${n(i.kg_mn, 1)} kg`).join(" + ");
+    return `<div class="animal"><p><b>${dataBr(d.vale_desde)} a ${dataBr(d.vale_ate)}</b> · ${q.titulo}${d.nome ? ` · ${escapar(d.nome)}` : ""}</p>
+      <p class="animal-cat">nº ${d.id} · ${NOME_MODO[d.modo]} · ${d.atende ? "✅ atendia" : "⚠️ não atendia"}${d.leite_previsto_kg != null ? ` · leite previsto ${n(d.leite_previsto_kg, 1)} kg` : ""} · ${d.animais ?? "?"} animais</p>
+      <p class="animal-cat">${itens}</p>${linhaCusto(d)}
+      <p class="animal-cat">Feita por ${escapar(d.quem || "?")}.</p></div>`;
+  }).join("")}</div>`;
+  $("dietasCopia").textContent = copiaEm ? `Cópia de ${new Date(copiaEm).toLocaleString("pt-BR")}.` : "";
+}
+
+$("dietasUsoLista").addEventListener("click", umDeCadaVez(async (e) => {
+  const id = Number(e.target.dataset?.dietaAnular);
+  if (!id) return;
+  const d = copia.dietas.find((x) => x.id === id);
+  const q = paraQuem(d);
+  const volta = copia.dietas.find((x) => x.vale_ate === d.vale_desde && (d.lote_id ? x.lote_id === d.lote_id : !x.lote_id && x.categoria === d.categoria));
+  const motivo = prompt(`Anular a dieta nº ${id} (${q.titulo.replace(/^\S+ /, "")}, desde ${dataBr(d.vale_desde)})?` +
+    `${volta ? ` A dieta nº ${volta.id} (desde ${dataBr(volta.vale_desde)}) volta a valer.` : ""} Ela fica guardada como anulada.\n\nMotivo:`);
+  if (motivo == null) return;
+  if (!motivo.trim()) {
+    alert("Diga o motivo.");
+    return;
+  }
+  await lancar(ctx.fazenda(), "dieta_anular", { id, motivo: motivo.trim() }, `↩️ Anular a dieta nº ${id}`);
+  await depois("okDietasUso");
 }));
