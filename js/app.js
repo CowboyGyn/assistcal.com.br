@@ -28,7 +28,7 @@ import "./ui/equilibrio.js";
 import "./ui/exigencia.js";
 import "./ui/formulacao.js";
 import "./ui/convite.js";
-import "./ui/fazenda.js";
+import { sairDoMinhaFazenda, linkDeSenha } from "./ui/fazenda.js";
 
 ligarTema();
 
@@ -68,9 +68,9 @@ function navegar() {
   // com sessão sem aceite, mostram os termos para aceitar. Depois disso, volta para a rota pedida.
   const aceite = !precisaLogin() && precisaAceite();
   let destino;
-  // Minha Fazenda tem login próprio (Supabase): abre sem o login da calculadora
-  // (o link de "esqueci a senha" pode chegar num navegador onde a calculadora não está logada).
-  if (rota === "fazenda") destino = ROTAS.fazenda;
+  // Minha Fazenda: precisa do login da calculadora (a mesma pessoa nos dois, 24/12/2026). Exceção:
+  // o link do e-mail de senha, que pode chegar num navegador onde a calculadora não está logada.
+  if (rota === "fazenda" && (linkDeSenha() || (!precisaLogin() && !aceite))) destino = ROTAS.fazenda;
   else if (rota === "termos" || aceite) destino = ROTAS.termos;
   else if (precisaLogin()) destino = ROTAS.login;
   else destino = (rota !== "login" && ROTAS[rota]) || ROTAS[""];
@@ -120,7 +120,8 @@ $("formAceite").addEventListener("submit", (e) => {
   else navegar();
 });
 
-$("btnRecusar").addEventListener("click", () => {
+$("btnRecusar").addEventListener("click", async () => {
+  if (!(await sairDoMinhaFazenda())) return;
   sair();
   location.hash = "#/";
   navegar();
@@ -197,7 +198,8 @@ function mostrarRanking(r) {
 }
 
 iniciarLogin(navegar);
-$("btnSair").addEventListener("click", () => {
+$("btnSair").addEventListener("click", async () => {
+  if (!(await sairDoMinhaFazenda())) return; // a fila ainda não subiu e a pessoa desistiu de sair
   sair();
   location.hash = "#/";
   navegar();

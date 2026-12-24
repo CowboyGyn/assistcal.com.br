@@ -883,6 +883,13 @@ main:has(#fazendaPainel.pc.tela-cheia:not([hidden])) { max-width: none; }
 #formEvento .marcar { justify-content: flex-start; }
 #formEvento .marcar input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; flex: none; }
 
+/* Minha Fazenda: cadastrar animal (script 87) */
+#formAnimalNovo .evento-campos { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+#formAnimalNovo .cria { padding: 8px; border-radius: 8px; background: var(--superficie); }
+#formAnimalNovo [hidden] { display: none !important; }
+#formAnimalNovo .marcar { display: flex; align-items: center; gap: 8px; justify-content: flex-start; }
+#formAnimalNovo .marcar input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; flex: none; }
+
 /* Minha Fazenda: sanidade */
 #formSanidade .evento-campos { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
 #formSanidade [hidden] { display: none !important; }
@@ -988,6 +995,22 @@ main:has(#fazendaPainel.pc.tela-cheia:not([hidden])) { max-width: none; }
 .cartao.recolhido .cartao-abrir::before { content: "▸"; }
 #fazendaPainel:not(.pc) .cartao.recolhido > :not(:first-child) { display: none !important; }
 .recolher-todos { display: flex; justify-content: flex-end; gap: 1rem; margin: .25rem 0 .5rem; }
+
+/* Minha Fazenda no celular (js/ui/computador.js): menu de botões grandes; cada um abre uma seção */
+.menu-cel, .barra-secao-cel { display: none; }
+#fazendaPainel.celular { display: flex; flex-direction: column; gap: 12px; }
+#fazendaPainel.celular > *, #fazendaPainel.celular > .cartao + .cartao { margin-top: 0; margin-bottom: 0; }
+#fazendaPainel.celular > .fora-cel { display: none !important; }
+#fazendaPainel.celular > .menu-cel { display: grid; gap: 12px; }
+#fazendaPainel.celular > .menu-cel [hidden] { display: none; }
+.botao-menu { font: inherit; font-size: 1.12rem; font-weight: 600; color: var(--verde); background: var(--superficie);
+  border: 1px solid var(--borda); border-radius: 10px; padding: 18px 12px; box-shadow: var(--sombra); cursor: pointer; text-align: center; }
+.botao-menu:active { background: var(--verde-claro); }
+.botao-menu:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
+#fazendaPainel.celular > .barra-secao-cel { display: flex; align-items: center; gap: 12px; position: sticky;
+  top: var(--topo-alto, 0px); z-index: 2; background: var(--fundo); padding: 8px 0; }
+.barra-secao-cel > button { width: auto; flex: none; padding: 8px 14px; }
+.barra-secao-cel > strong { font-size: 1.1rem; }
 
 /* Minha Fazenda no computador (etapa H, js/ui/computador.js): fichário à esquerda, seção à direita */
 .fichario-pc { display: none; }

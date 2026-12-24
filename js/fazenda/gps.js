@@ -31,7 +31,10 @@ const MOTIVO = {
 
 // precisa: true = pede o GPS de verdade, agora (local da fazenda); false = aceita uma posição
 // recente (até 2 min) para não atrasar o lançamento.
-export function pegarLocal({ precisa = false, maximoMs = 5000 } = {}) {
+// alta: true = usa o GPS de satélite (funciona SEM internet), mas ainda aceita uma posição
+// recente. Sem ele, o Android tira a posição do Wi-Fi e das antenas, que no modo avião
+// (ou no curral sem sinal) não respondem.
+export function pegarLocal({ precisa = false, alta = false, maximoMs = 5000 } = {}) {
   return new Promise((pronto) => {
     if (!("geolocation" in navigator)) return pronto({ erro: "este navegador não tem GPS" });
     // trava própria: enquanto a pergunta da permissão está na tela, o tempo do navegador não corre
@@ -50,14 +53,17 @@ export function pegarLocal({ precisa = false, maximoMs = 5000 } = {}) {
         clearTimeout(fim);
         pronto({ erro: MOTIVO[e.code] || "não consegui a localização", negado: e.code === 1 });
       },
-      { enableHighAccuracy: precisa, maximumAge: precisa ? 0 : 120000, timeout: maximoMs },
+      { enableHighAccuracy: precisa || alta, maximumAge: precisa ? 0 : 120000, timeout: maximoMs },
     );
   });
 }
 
 // Para o livro de operações: só o que serve (sem o erro).
-export async function localDoLancamento() {
+// 1º a posição rápida (Wi-Fi/antenas, até 5 s); se não vier e a pessoa não negou a permissão,
+// o GPS de satélite por até 15 s (sem internet só ele responde). Nunca impede o lançamento.
+export async function localDoLancamento(pegar = pegarLocal) {
   if (!gpsLigado()) return null;
-  const l = await pegarLocal();
+  let l = await pegar();
+  if (l.lat == null && !l.negado) l = await pegar({ alta: true, maximoMs: 15000 });
   return l.lat == null ? null : l;
 }

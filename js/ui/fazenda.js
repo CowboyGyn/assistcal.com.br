@@ -23,10 +23,32 @@ import { ligarAnaliseRecria, desenharAnaliseRecria, esconderAnaliseRecria } from
 import { ligarAnaliseFinanceira, desenharAnaliseFinanceira, esconderAnaliseFinanceira } from "./financeanalise.js";
 import { ligarAnalisePastos, desenharAnalisePastos, esconderAnalisePastos } from "./pastosanalise.js";
 import { ligarCentros, desenharCentros } from "./centros.js";
+import { ligarAnimalNovo, preencherAnimalNovo } from "./animalnovo.js";
+import { sessaoAtual, loginAtivo } from "./login.js";
+import { conferirIdentidade } from "../fazenda/identidade.js";
 
 const CHAVE_PERFIL = "minha-fazenda:perfil"; // { nome, fazendas: [{id, nome}], em }
 const CHAVE_ESCOLHIDA = "minha-fazenda:fazenda"; // id da fazenda escolhida
 const CHAVE_TERMOS = "minha-fazenda:termos"; // { usuario, versao, em, pendente } = aceite dos termos do módulo
+// voltou pelo link do e-mail de senha: abre sem o login da calculadora SÓ para criar a senha
+// ("senha") ou mostrar que o link venceu ("erro"); some ao fechar a aba (sessionStorage)
+const CHAVE_LINK = "minha-fazenda:link-senha";
+
+export function linkDeSenha() {
+  try {
+    return sessionStorage.getItem(CHAVE_LINK);
+  } catch {
+    return null;
+  }
+}
+function marcarLink(valor) {
+  try {
+    if (valor) sessionStorage.setItem(CHAVE_LINK, valor);
+    else sessionStorage.removeItem(CHAVE_LINK);
+  } catch {
+    // sem armazenamento: só não lembra
+  }
+}
 
 const formEntrar = $("formFazendaEntrar");
 const formEsqueci = $("formFazendaEsqueci");
@@ -71,16 +93,43 @@ function mostrar() {
   $("btnFecharTermosFazenda").hidden = aceitar;
   $("fazendaEntrar").hidden = !!s || termos;
   $("fazendaPainel").hidden = !s || termos;
+  $("fazendaOutraPessoa").hidden = true;
   if (aceitar) conferirTermosNoBanco(s); // talvez já tenha aceitado em outro aparelho
   if (!s || termos) return;
   enviarAceite(); // aceite feito sem internet: sobe agora
 
   const perfil = lerGuardado(CHAVE_PERFIL);
+  if (bloquearOutraPessoa(perfil)) {
+    atualizarPerfil(); // talvez o celular do perfil tenha mudado no banco
+    return;
+  }
   $("fazendaNome").textContent = perfil?.nome || s.usuario.email;
   $("fazendaEmail").textContent = s.usuario.email;
   mostrarFazendas(perfil);
   atualizarPerfil(); // busca de novo (se houver internet) e redesenha
 }
+
+// A pessoa da calculadora tem que ser a do Minha Fazenda (o mesmo celular). Vale sem internet
+// (perfil guardado). Diferente, sem celular no perfil ou sem login na calculadora = bloqueado.
+function bloquearOutraPessoa(perfil) {
+  if (linkDeSenha() === "senha") return false; // criando a senha pelo link do e-mail
+  const calc = loginAtivo() ? sessaoAtual() : { celular: perfil?.celular };
+  const b = conferirIdentidade(calc, perfil);
+  $("fazendaOutraPessoa").hidden = !b;
+  $("fazendaPainel").hidden = !!b;
+  if (!b) return false;
+  $("textoOutraPessoa").textContent = b.texto;
+  $("btnOutraEntrarCalc").hidden = b.motivo !== "sem_calculadora";
+  carregarRebanho(null); // esconde os cartões e para de sincronizar
+  fazendaDoRebanho = null;
+  return true;
+}
+
+$("btnOutraSairFazenda").addEventListener("click", () => sairDoModulo());
+$("btnOutraEntrarCalc").addEventListener("click", () => {
+  marcarLink(null);
+  window.dispatchEvent(new HashChangeEvent("hashchange")); // o app mostra o login da calculadora
+});
 
 function mostrarFazendas(perfil) {
   const lista = perfil?.fazendas ?? [];
@@ -116,11 +165,14 @@ async function atualizarPerfil() {
   if (!s) return;
   try {
     const [perfis, fazendas] = await Promise.all([
-      consultar("perfis", { select: "nome", id: `eq.${s.usuario.id}` }),
+      consultar("perfis", { select: "nome,celular", id: `eq.${s.usuario.id}` }),
       consultar("fazendas", { select: "id,nome", order: "nome" }),
     ]);
-    const perfil = { nome: perfis[0]?.nome || s.usuario.email, fazendas, em: new Date().toISOString() };
+    const perfil = { nome: perfis[0]?.nome || s.usuario.email, celular: perfis[0]?.celular ?? null,
+      fazendas, em: new Date().toISOString() };
     guardar(CHAVE_PERFIL, perfil);
+    if (bloquearOutraPessoa(perfil)) return;
+    if ($("fazendaPainel").hidden && termosAceitos(s)) return mostrar(); // estava bloqueado e agora pode
     // só uma fazenda: já fica escolhida
     if (fazendas.length === 1) guardar(CHAVE_ESCOLHIDA, fazendas[0].id);
     $("fazendaNome").textContent = perfil.nome;
@@ -257,10 +309,16 @@ $("fazendaLista").addEventListener("change", (e) => {
 
 $("btnFazendaSair").addEventListener("click", () => sairDoModulo());
 
+// Sair da calculadora sai também do Minha Fazenda (a mesma pessoa nos dois). false = desistiu.
+export async function sairDoMinhaFazenda() {
+  if (!sessao()) return true;
+  return sairDoModulo();
+}
+
 async function sairDoModulo() {
   const pendentes = (await minhaFila()).filter((i) => i.situacao === "pendente").length;
   if (pendentes && !confirm(`Há ${pendentes} lançamento(s) que ainda NÃO subiram para o banco.\n` +
-                            "Se sair agora, eles serão PERDIDOS. Sair mesmo assim?")) return;
+                            "Se sair agora, eles serão PERDIDOS. Sair mesmo assim?")) return false;
   await enviarAceite(); // o aceite feito sem internet sobe antes de sair (se der)
   await sair();
   await apagarTudo().catch(() => {}); // as cópias da fazenda não ficam no aparelho
@@ -272,6 +330,7 @@ async function sairDoModulo() {
   }
   lendoTermos = false;
   mostrar();
+  return true;
 }
 
 // ---------- Rebanho (cópia no aparelho) ----------
@@ -290,6 +349,7 @@ async function carregarRebanho(fazenda) {
   $("formLeite").hidden = !fazenda;
   $("fazendaLeiteLote").hidden = !fazenda;
   $("formEvento").hidden = !fazenda;
+  $("formAnimalNovo").hidden = !fazenda;
   $("formSanidade").hidden = !fazenda;
   $("formDespesa").hidden = !fazenda;
   $("fazendaRebanho").hidden = !fazenda;
@@ -383,6 +443,7 @@ async function desenharTudo(fazenda) {
   preencherVacas(rebanho);
   await desenharPlanilhaLeite();
   preencherEvento(rebanho, cadastros);
+  preencherAnimalNovo(rebanho, cadastros, despesas);
   preencherSanidade(rebanho, cadastros);
   preencherDespesa(plano);
   await desenharLocal(cadastros);
@@ -1557,7 +1618,10 @@ function mostrarResultado(r) {
       if (item.operacao === "recado_voz") {
         return `<p class="aviso ok">📤 Enviado: ${escapar(item.resumo)}. A IA vai entender e ele aparece no quadro 🎤 Recado de voz.</p>`;
       }
-      const numero = item.operacao === "despesa_nova" && resposta.despesa_id ? ` → despesa nº ${resposta.despesa_id}` : "";
+      const numero = item.operacao === "despesa_nova" && resposta.despesa_id ? ` → despesa nº ${resposta.despesa_id}`
+        : item.operacao === "animal_novo" && resposta.animal_id
+          ? ` → animal nº ${resposta.animal_id}${resposta.despesa_id ? `, despesa nº ${resposta.despesa_id}` : ""}${resposta.previsao_parto ? `, parto previsto ${dataBr(resposta.previsao_parto)}` : ""}`
+          : "";
       return `<p class="aviso ok">✅ Gravado: ${escapar(item.resumo)}${numero}${alertas.map((a) => `<br>${/^\p{Extended_Pictographic}/u.test(a) ? "" : "⚠️ "}${escapar(a)}`).join("")}</p>`;
     }),
     ...r.recusados.map(({ item, erro }) => `<p class="aviso atencao">❌ ${escapar(item.resumo)}: ${escapar(erro)}</p>`),
@@ -1702,6 +1766,19 @@ formLeite.addEventListener("submit", umDeCadaVez(async (e) => {
     ok.hidden = true; // o resultado aparece no quadro 🔄 Sincronização
   }
 }));
+
+// Cadastrar animal (script 87) mora em animalnovo.js.
+ligarAnimalNovo({
+  fazenda: () => fazendaDoRebanho,
+  rotulo,
+  hoje: hojeIso,
+  FORMAS,
+  NOME_FORMA,
+  depoisDeLancar: async () => {
+    await desenharFila();
+    if (navigator.onLine) await atualizarRebanho(fazendaDoRebanho);
+  },
+});
 
 ligarCentros({
   fazenda: () => fazendaDoRebanho,
@@ -2227,6 +2304,10 @@ function fecharSenha() {
   formSenha.reset();
   formSenha.hidden = true;
   $("btnFazendaTrocarSenha").hidden = false;
+  if (linkDeSenha()) {
+    marcarLink(null); // a senha do link já foi criada: daqui em diante vale a regra da mesma pessoa
+    mostrar();
+  }
 }
 
 $("btnFazendaTrocarSenha").addEventListener("click", () => abrirSenha("Trocar minha senha"));
@@ -2306,11 +2387,13 @@ async function conferirLink() {
     r = { erro: falha.message };
   }
   if (!r) return;
+  marcarLink(r.ok ? "senha" : "erro"); // antes de trocar o endereço: o app deixa abrir sem a calculadora
   location.hash = "#/fazenda";
   setTimeout(() => {
     mostrar();
     if (r.ok) abrirSenha("Crie a sua senha nova");
     else {
+      marcarLink(null); // só mostra o aviso do link vencido
       $("erroFazendaEntrar").textContent = r.erro;
       $("erroFazendaEntrar").hidden = false;
     }
@@ -2325,3 +2408,8 @@ function aoNavegar() {
 }
 window.addEventListener("hashchange", () => setTimeout(aoNavegar)); // depois do app trocar a tela
 setTimeout(aoNavegar);
+// a tela também aparece sem o endereço mudar (ex.: depois do login da calculadora, que já estava
+// em #/fazenda): desenha quando ela deixa de estar escondida
+new MutationObserver(() => {
+  if (!$("tela-fazenda").hidden) aoNavegar();
+}).observe($("tela-fazenda"), { attributes: true, attributeFilter: ["hidden"] });

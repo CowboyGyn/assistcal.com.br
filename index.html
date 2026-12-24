@@ -1080,6 +1080,13 @@
         <button type="button" id="btnFecharTermosFazenda" class="secundario fechar-termos" hidden>Voltar</button>
       </div>
 
+      <div id="fazendaOutraPessoa" class="cartao" hidden>
+        <strong>🔒 Minha Fazenda bloqueado</strong>
+        <p id="textoOutraPessoa" class="aviso atencao"></p>
+        <button type="button" id="btnOutraEntrarCalc" class="primario" hidden>Entrar no Assist Cal</button>
+        <button type="button" id="btnOutraSairFazenda" class="secundario">Sair do Minha Fazenda</button>
+      </div>
+
       <div id="fazendaPainel" hidden>
         <div id="fazendaCabeca" class="cartao">
           <div class="cartao-titulo">
@@ -1217,6 +1224,79 @@
             <div id="leiteEvolucao"></div>
           </details>
         </div>
+        <form id="formAnimalNovo" class="cartao" novalidate hidden>
+          <strong>🐮 Cadastrar animal</strong>
+          <p class="login-texto">Um animal por vez: compra, doação ou animal da fazenda que ainda não está no sistema. Crias de parto entram sozinhas pelo 📝 Lançar no rebanho.</p>
+          <label class="campo"><span>Brinco</span><input name="brinco" type="text" maxlength="30" autocomplete="off"></label>
+          <label class="campo"><span>Nome</span><input name="nome" type="text" maxlength="60" autocomplete="off"></label>
+          <label class="campo"><span>Sexo</span>
+            <select name="sexo"><option value="">Escolha</option><option value="femea">Fêmea</option><option value="macho">Macho</option></select>
+          </label>
+          <label class="campo"><span>Data de nascimento</span><input name="nascimento" type="date"></label>
+          <label class="marcar"><input name="nascAprox" type="checkbox"> Nascimento aproximado (não sei o dia certo)</label>
+          <label class="campo"><span>Raça (opcional)</span><select name="raca"></select></label>
+          <label class="campo"><span>Fração de holandês (opcional)</span><select name="fracao"></select></label>
+          <label class="campo"><span>Origem</span><select name="origem"></select></label>
+
+          <fieldset class="evento-campos" data-chegada>
+            <label class="campo"><span>Data em que chegou</span><input name="entrada" type="date"></label>
+            <label class="campo" data-compra><span>Valor da compra (R$, opcional)</span><input name="valor" type="text" inputmode="decimal" autocomplete="off" placeholder="ex.: 8.500,00"></label>
+            <label class="marcar" data-compra><input name="despesa" type="checkbox"> Lançar também a despesa (fica pendente para o financeiro aprovar)</label>
+            <div class="evento-campos" data-despesa>
+              <p class="aviso atencao">Se a nota desta compra também for mandada pelo WhatsApp, a despesa entra duas vezes: rejeite uma delas na aprovação.</p>
+              <label class="campo"><span>Forma de pagamento</span><select name="forma"></select></label>
+              <label class="campo"><span>De quem comprou (opcional)</span><input name="fornecedor" type="text" maxlength="120" autocomplete="off"></label>
+            </div>
+          </fieldset>
+
+          <label class="campo"><span>Mãe (opcional)</span><select name="mae"></select></label>
+          <label class="campo" data-mae-texto hidden><span>Brinco ou nome da mãe (sem cadastro)</span><input name="maeTexto" type="text" maxlength="60"></label>
+          <label class="campo"><span>Pai (opcional)</span><select name="pai"></select></label>
+          <label class="campo" data-pai-texto hidden><span>Nome do touro (sem cadastro)</span><input name="paiTexto" type="text" maxlength="80"></label>
+
+          <fieldset class="evento-campos" data-femea>
+            <label class="marcar"><input name="pariu" type="checkbox"> Já pariu (é vaca)</label>
+            <div class="evento-campos cria" data-pariu>
+              <label class="campo"><span>Quantos partos já teve</span><input name="partos" type="number" min="1" max="15" step="1" inputmode="numeric"></label>
+              <label class="campo"><span>Data do último parto</span><input name="ultimoParto" type="date"></label>
+              <label class="marcar"><input name="partoAprox" type="checkbox"> Data do parto aproximada</label>
+              <label class="campo"><span>Hoje ela está</span>
+                <select name="situacaoHoje"><option value="">Escolha</option><option value="lactacao">Em lactação</option><option value="seca">Seca</option></select>
+              </label>
+              <label class="campo" data-seca><span>Data da secagem (se não sabe, deixe vazio)</span><input name="secaEm" type="date"></label>
+            </div>
+            <label class="marcar"><input name="prenhe" type="checkbox"> Está prenhe</label>
+            <div class="evento-campos cria" data-prenhe>
+              <label class="campo"><span>Data da cobertura</span><input name="cobertura" type="date"></label>
+              <label class="campo"><span>ou: prenhe de quantos dias (hoje)</span><input name="diasPrenhe" type="number" min="20" max="300" step="1" inputmode="numeric"></label>
+              <label class="campo"><span>Tipo da cobertura</span><select name="tipoCobertura"></select></label>
+              <label class="campo"><span>Touro</span><select name="touroCobertura"></select></label>
+              <label class="campo" data-touro-cob-texto hidden><span>Nome do touro (sem cadastro)</span><input name="touroCoberturaTexto" type="text" maxlength="80"></label>
+              <p class="login-texto">Grava a cobertura e o diagnóstico positivo de hoje: o animal já aparece 🤰 com a previsão de parto.</p>
+            </div>
+          </fieldset>
+
+          <details class="manejo" data-recria>
+            <summary>Desmama e liberação (opcional)</summary>
+            <div class="evento-campos">
+              <label class="campo"><span>Data da desmama</span><input name="desmama" type="date"></label>
+              <label class="campo"><span>Peso na desmama (kg, opcional)</span><input name="pesoDesmama" type="text" inputmode="decimal"></label>
+              <label class="campo" data-liberacao><span>Liberada para cobertura em</span><input name="liberacao" type="date"></label>
+              <label class="campo" data-liberacao><span>Peso na liberação (kg, opcional)</span><input name="pesoLiberacao" type="text" inputmode="decimal"></label>
+            </div>
+          </details>
+
+          <fieldset class="evento-campos" data-elite hidden>
+            <label class="marcar"><input name="elite" type="checkbox"> ⭐ Animal elite (valor próprio no inventário)</label>
+            <label class="campo" data-elite-campos><span>Valor (R$)</span><input name="valorElite" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label class="campo" data-elite-campos><span>Motivo (ex.: genômica alta)</span><input name="motivoElite" type="text" maxlength="120"></label>
+          </fieldset>
+
+          <label class="campo"><span>Observações (opcional)</span><input name="obs" type="text" maxlength="300"></label>
+          <p id="erroAnimalNovo" class="erro" role="alert" hidden></p>
+          <p id="okAnimalNovo" class="aviso ok" hidden></p>
+          <button type="submit" class="primario">Cadastrar</button>
+        </form>
         <form id="formEvento" class="cartao" novalidate hidden>
           <strong>📝 Lançar no rebanho</strong>
           <label class="campo">

@@ -1,6 +1,9 @@
 // Minha Fazenda no computador (etapa H): em tela larga, fichário à esquerda com as seções e,
 // à direita, só os cartões da seção escolhida. São os MESMOS cartões do celular (mesma cópia no
-// aparelho, mesma fila); no celular nada muda. Cartão novo: pôr o id dele numa seção abaixo.
+// aparelho, mesma fila). Cartão novo: pôr o id dele numa seção abaixo.
+// No celular (24/12/2026): abre num MENU com os avisos (🔄 Sincronização primeiro, a fazenda,
+// 🎤 Recado de voz, 💰 Despesas pendentes) + botões grandes das seções; tocar num botão mostra
+// só os cartões dela, com "← Menu" no alto (o botão voltar do celular também volta).
 import { $ } from "./comum.js";
 
 const LARGO = matchMedia("(min-width: 1100px)");
@@ -11,7 +14,7 @@ const CHAVE_CHEIA = "minha-fazenda:tela-cheia";
 export const SECOES = [
   { id: "inicio", nome: "🏠 Início", cartoes: ["fazendaCabeca", "fazendaSync", "fazendaVoz"] },
   { id: "leite", nome: "🥛 Leite", cartoes: ["fazendaLeiteLote", "formLeite", "fazendaLeite", "fazendaLeiteAnalise"] },
-  { id: "rebanho", nome: "🐄 Rebanho", cartoes: ["fazendaRebanho", "fazendaManejo", "fazendaReproAnalise", "fazendaRecriaAnalise", "formEvento", "formSanidade"] },
+  { id: "rebanho", nome: "🐄 Rebanho", cartoes: ["fazendaRebanho", "fazendaManejo", "fazendaReproAnalise", "fazendaRecriaAnalise", "formEvento", "formAnimalNovo", "formSanidade"] },
   { id: "pastos", nome: "🌱 Pastos e lotes", cartoes: ["fazendaPastos", "fazendaPastosAnalise", "fazendaSolo", "fazendaLotes"] },
   { id: "dietas", nome: "🥗 Dietas", cartoes: ["fazendaDietasUso", "fazendaDieta", "fazendaAlimentos"] },
   { id: "financeiro", nome: "💰 Financeiro",
@@ -24,6 +27,9 @@ const painel = $("fazendaPainel");
 const secaoDoCartao = new Map(SECOES.flatMap((s) => s.cartoes.map((c, i) => [c, { secao: s.id, ordem: i }])));
 let abaAtual = lerAba();
 let fichario = null;
+let menuCel = null;   // botões do celular
+let barraCel = null;  // "← Menu" + nome da seção
+let secaoCel = null;  // null = menu
 
 function lerAba() {
   try {
@@ -97,11 +103,56 @@ function escolherAba(id, rolar = true) {
   if (rolar) window.scrollTo({ top: 0 });
 }
 
+// ---------- celular: menu de botões ----------
+// o que fica na tela do menu, nesta ordem ("menu" = os botões); a seção Início não tem botão
+const TELA_MENU = ["fazendaSync", "fazendaCabeca", "fazendaVoz", "fazendaDespesas", "menu"];
+const naSecaoCel = (secao) => secao.cartoes.filter((id) => id !== "fazendaCabeca");
+
+function desenharCelular() {
+  if (!menuCel || painel.classList.contains("pc")) return;
+  const visiveis = SECOES.filter((s) => s.id !== "inicio" && naSecaoCel(s).some((id) => $(id) && !$(id).hidden));
+  if (secaoCel && !visiveis.some((s) => s.id === secaoCel)) secaoCel = null;
+  for (const botao of menuCel.querySelectorAll("[data-secao]")) {
+    botao.hidden = !visiveis.some((s) => s.id === botao.dataset.secao);
+  }
+  const secao = SECOES.find((s) => s.id === secaoCel);
+  barraCel.querySelector("strong").textContent = secao ? secao.nome : "";
+  for (const filho of painel.children) {
+    if (filho === fichario) continue;
+    const noMenu = TELA_MENU.indexOf(filho === menuCel ? "menu" : filho.id);
+    let mostra;
+    if (filho === barraCel || filho.classList.contains("recolher-todos")) mostra = !!secao;
+    else if (!secao) mostra = noMenu >= 0;
+    else mostra = naSecaoCel(secao).includes(filho.id);
+    filho.classList.toggle("fora-cel", !mostra);
+    const ordem = secao ? naSecaoCel(secao).indexOf(filho.id) : noMenu;
+    filho.style.order = filho === barraCel ? "-2" : filho.classList.contains("recolher-todos") ? "-1" : ordem >= 0 ? String(ordem) : "";
+  }
+}
+
+function abrirSecaoCel(id, lembrar = true) {
+  if (id && lembrar) history.pushState({ secaoCel: id }, ""); // o voltar do celular volta ao menu
+  secaoCel = id;
+  desenharCelular();
+  window.scrollTo({ top: 0 });
+}
+
+function voltarAoMenu() {
+  if (history.state?.secaoCel) history.back(); // o popstate abaixo mostra o menu
+  else abrirSecaoCel(null);
+}
+
 function aplicarModo() {
   const pc = LARGO.matches;
   painel.classList.toggle("pc", pc);
-  if (pc) desenharFichario();
-  else for (const filho of painel.children) filho.style.order = "";
+  painel.classList.toggle("celular", !pc);
+  if (pc) {
+    for (const filho of painel.children) filho.classList.remove("fora-cel");
+    desenharFichario();
+  } else {
+    for (const filho of painel.children) filho.style.order = "";
+    desenharCelular();
+  }
 }
 
 export function ligarComputador() {
@@ -111,6 +162,28 @@ export function ligarComputador() {
   fichario.innerHTML = SECOES.map((s) => `<button type="button" class="aba-fichario" data-aba="${s.id}">${s.nome}</button>`).join("") +
     `<button type="button" class="btn-tela-cheia" data-tela-cheia></button>`;
   painel.prepend(fichario);
+
+  // celular: menu de botões logo depois da cabeça + barra "← Menu" da seção aberta
+  menuCel = document.createElement("nav");
+  menuCel.className = "menu-cel";
+  menuCel.setAttribute("aria-label", "Seções do Minha Fazenda");
+  menuCel.innerHTML = SECOES.filter((s) => s.id !== "inicio")
+    .map((s) => `<button type="button" class="botao-menu" data-secao="${s.id}">${s.nome}</button>`).join("");
+  $("fazendaCabeca").after(menuCel);
+  barraCel = document.createElement("div");
+  barraCel.className = "barra-secao-cel";
+  barraCel.innerHTML = `<button type="button" class="secundario" data-voltar>← Menu</button><strong></strong>`;
+  menuCel.after(barraCel);
+  menuCel.addEventListener("click", (e) => {
+    const id = e.target.closest("[data-secao]")?.dataset.secao;
+    if (id) abrirSecaoCel(id);
+  });
+  barraCel.querySelector("[data-voltar]").addEventListener("click", voltarAoMenu);
+  window.addEventListener("popstate", (e) => {
+    if (painel.classList.contains("pc")) return;
+    secaoCel = e.state?.secaoCel || null;
+    desenharCelular();
+  });
   fichario.addEventListener("click", (e) => {
     if (e.target.closest("[data-tela-cheia]")) return telaCheia(!painel.classList.contains("tela-cheia"));
     const aba = e.target.closest("[data-aba]")?.dataset.aba;
@@ -124,14 +197,26 @@ export function ligarComputador() {
 
   // atalho de um cartão para outro (ex.: Manejo → ficha no Rebanho): abre a seção do destino
   painel.addEventListener("fazenda:mostrar", (e) => {
-    if (!painel.classList.contains("pc")) return;
     const lugar = secaoDoCartao.get(e.target.id);
-    if (lugar && lugar.secao !== abaAtual) escolherAba(lugar.secao, false);
+    if (!lugar) return;
+    if (painel.classList.contains("pc")) {
+      if (lugar.secao !== abaAtual) escolherAba(lugar.secao, false);
+    } else if (TELA_MENU.includes(e.target.id) && !secaoCel) {
+      // já está à mostra no menu
+    } else if (lugar.secao === "inicio") {
+      if (secaoCel) voltarAoMenu();
+    } else if (lugar.secao !== secaoCel) {
+      if (history.state?.secaoCel) history.replaceState({ secaoCel: lugar.secao }, "");
+      else history.pushState({ secaoCel: lugar.secao }, "");
+      secaoCel = lugar.secao;
+      desenharCelular();
+    }
   });
 
   // os cartões aparecem e somem conforme o papel da pessoa e a fazenda: o fichário acompanha
   const vigia = new MutationObserver(() => {
     if (painel.classList.contains("pc")) desenharFichario();
+    else desenharCelular();
   });
   for (const s of SECOES) for (const id of s.cartoes) if ($(id)) vigia.observe($(id), { attributes: true, attributeFilter: ["hidden"] });
 

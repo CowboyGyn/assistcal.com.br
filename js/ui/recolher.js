@@ -6,6 +6,8 @@ import { $ } from "./comum.js";
 const CHAVE = "minha-fazenda:abertos";
 const PADRAO = ["fazendaSync"];
 const CARTAO = "#fazendaPainel > .cartao[id]";
+// avisos que ficam sempre abertos (decisão do Weder, 24/12/2026): não se recolhem
+const SEMPRE_ABERTOS = new Set(["fazendaSync", "fazendaVoz", "fazendaDespesas"]);
 let abertos = new Set(PADRAO);
 
 function lerAbertos() {
@@ -26,7 +28,7 @@ function guardar() {
 }
 
 function cartoes() {
-  return [...document.querySelectorAll(CARTAO)];
+  return [...document.querySelectorAll(CARTAO)].filter((c) => !SEMPRE_ABERTOS.has(c.id));
 }
 
 // o título é o <strong> do alto do cartão (direto ou dentro da linha .rebanho-topo)
