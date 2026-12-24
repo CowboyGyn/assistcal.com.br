@@ -39,7 +39,20 @@ export function registrarUso(modulo, acao) {
 // A versão em uso é o nome do cache do service worker deste endereço (ex.: "assist-cal-v34").
 export async function versaoApp() {
   try {
-    return (await caches.keys()).find((k) => k.startsWith(`${PREFIXO_VERSAO}-v`)) ?? "";
+    // durante a atualização há duas cópias (a velha e a nova): vale a de número maior
+    const numero = (k) => Number(k.slice(`${PREFIXO_VERSAO}-v`.length)) || 0;
+    const versoes = (await caches.keys()).filter((k) => k.startsWith(`${PREFIXO_VERSAO}-v`));
+    return versoes.sort((a, b) => numero(b) - numero(a))[0] ?? "";
+  } catch {
+    return "";
+  }
+}
+
+// No computador de teste (localhost) não há service worker nem cópia: lê o número do sw.js.
+export async function versaoDoArquivo() {
+  try {
+    const texto = await (await fetch("sw.js", { cache: "no-store" })).text();
+    return texto.match(/const NUMERO = (\d+);/)?.[1] ?? "";
   } catch {
     return "";
   }

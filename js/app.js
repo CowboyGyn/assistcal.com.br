@@ -15,7 +15,7 @@ import {
   sessaoAtual,
   sair,
 } from "./ui/login.js";
-import { registrarUso, enviarUso, versaoApp } from "./uso.js";
+import { registrarUso, enviarUso, versaoApp, versaoDoArquivo } from "./uso.js";
 import { rankingGuardado, atualizarRanking } from "./ranking.js";
 import "./ui/rebanho.js";
 import "./ui/previsao.js";
@@ -232,8 +232,10 @@ navegar();
 
 async function mostrarVersao() {
   const versao = await versaoApp();
-  if (!versao) return;
-  $("versaoApp").textContent = `Versão ${versao.replace(/^.*-v/, "")}`;
+  const teste = !versao && ["localhost", "127.0.0.1"].includes(location.hostname);
+  const numero = versao ? versao.replace(/^.*-v/, "") : teste ? await versaoDoArquivo() : "";
+  if (!numero) return;
+  $("versaoApp").textContent = `Versão ${numero}${teste ? " · teste" : ""}`;
   $("versaoApp").hidden = false;
 }
 mostrarVersao();
