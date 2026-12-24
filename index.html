@@ -1119,9 +1119,10 @@
           <div id="syncFila" class="rebanho-lista"></div>
         </div>
         <div id="fazendaVoz" class="cartao" hidden>
-          <strong>🎤 Recado de voz</strong>
-          <p class="login-texto">Fale o lançamento: leite, parto, cobertura, diagnóstico, secagem, saída ou despesa sem nota.
-            Grava mesmo sem internet; a IA entende depois e você confere antes de lançar.</p>
+          <strong>🎤 Recado ou pergunta</strong>
+          <p class="login-texto">Fale ou escreva um lançamento (leite, parto, cobertura, diagnóstico, secagem, saída, despesa sem nota)
+            ou uma pergunta ("quanto gastei de ração este mês?", "como está a Mimosa?"). Vale sem internet: a IA entende depois;
+            lançamento você confere antes de lançar, pergunta volta com a resposta.</p>
           <button type="button" id="btnGravar" class="primario">🎙️ Gravar</button>
           <p id="vozSituacao" class="login-texto" hidden></p>
           <div id="vozPrevia" class="voz-previa" hidden>
@@ -1129,8 +1130,42 @@
             <button type="button" id="btnVozEnviar" class="primario">📤 Enviar este recado</button>
             <button type="button" id="btnVozApagar" class="link">Apagar e gravar de novo</button>
           </div>
+          <div class="voz-escrever">
+            <textarea id="vozTexto" rows="2" maxlength="1000" placeholder="✍️ Ou escreva aqui: ex.: quanto gastei de ração este mês?"></textarea>
+            <button type="button" id="btnVozTexto" class="secundario">📤 Enviar texto</button>
+          </div>
           <p id="erroVoz" class="erro" role="alert" hidden></p>
           <div id="vozLista" class="rebanho-lista"></div>
+        </div>
+        <div id="fazendaConsultas" class="cartao" hidden>
+          <strong>❓ Consultas rápidas</strong>
+          <p class="login-texto">As mesmas respostas do WhatsApp, pelos dados guardados no aparelho (funciona sem internet).
+            Outra pergunta? Escreva ou fale no 🎤 Recado ou pergunta, na tela inicial.</p>
+          <div id="consultaBotoes" class="consulta-botoes"></div>
+          <p id="consultaQuando" class="login-texto" hidden></p>
+          <p id="consultaResposta" class="consulta-resposta" aria-live="polite" hidden></p>
+        </div>
+        <div id="fazendaDocumento" class="cartao" hidden>
+          <strong>📎 Enviar documento</strong>
+          <p class="login-texto">Foto ou PDF de nota fiscal, cupom, demonstrativo do leite ou extrato do banco.
+            A IA lê e grava PENDENTE (o financeiro confere e aprova). Sem internet, fica guardado e sobe sozinho depois.</p>
+          <div class="doc-botoes">
+            <button type="button" id="btnDocFoto" class="primario">📷 Tirar foto</button>
+            <button type="button" id="btnDocArquivo" class="secundario">📁 Escolher foto ou PDF</button>
+          </div>
+          <input type="file" id="docCamera" accept="image/*" capture="environment" hidden>
+          <input type="file" id="docArquivo" accept="image/*,application/pdf,.pdf" multiple hidden>
+          <div id="docPrevia" class="doc-previa" hidden>
+            <div id="docEscolhidos" class="doc-escolhidos"></div>
+            <label class="campo">
+              <span>Legenda (opcional): para que serve, de qual centro</span>
+              <input id="docLegenda" maxlength="500" placeholder="ex.: ração das vacas secas">
+            </label>
+            <button type="button" id="btnDocEnviar" class="primario">📤 Enviar</button>
+            <button type="button" id="btnDocCancelar" class="link">Cancelar</button>
+          </div>
+          <p id="erroDoc" class="erro" role="alert" hidden></p>
+          <div id="docLista" class="rebanho-lista"></div>
         </div>
         <form id="formLeite" class="cartao" novalidate hidden>
           <strong>🥛 Lançar leite</strong>

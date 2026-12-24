@@ -58,7 +58,7 @@ export async function baixarFluxo(fazenda) {
 
 // Despesas pendentes (com os itens e quem lançou) + contas financeiras ativas (para as parcelas).
 export async function baixarDespesas(fazenda) {
-  const [despesas, contas, financeiro] = await Promise.all([
+  const [despesas, contas, financeiro, receitas] = await Promise.all([
     consultar("despesas", {
       select:
         "id,fornecedor_nome,numero_nota,data_emissao,valor_total,origem,alertas,observacoes_ia,lancado_em," +
@@ -70,8 +70,10 @@ export async function baixarDespesas(fazenda) {
     }),
     consultar("contas_financeiras", { select: "id,nome,tipo", fazenda_id: `eq.${fazenda}`, ativa: "eq.true", order: "id" }),
     chamar("ve_financeiro", { p_fazenda_id: fazenda }), // true = pode aprovar/rejeitar
+    // receitas pendentes (só para a consulta ⏳ Pendentes; quem não é do financeiro recebe vazio pelo RLS)
+    consultar("receitas", { select: "id,cliente_nome,referencia,valor_liquido", fazenda_id: `eq.${fazenda}`, status: "eq.pendente", order: "id" }),
   ]);
-  const dados = { despesas, contas, financeiro: financeiro === true };
+  const dados = { despesas, contas, financeiro: financeiro === true, receitas };
   await guardar(fazenda, "despesas", dados);
   return dados;
 }
@@ -137,7 +139,7 @@ export async function baixarPastos(fazenda) {
 export async function baixarRecados(fazenda) {
   const eu = sessao()?.usuario.id;
   const recados = await consultar("recados_app", {
-    select: "codigo,situacao,texto,proposta,erro,aviso,duracao_s,gravado_em,enviado_em,lido_em",
+    select: "codigo,situacao,texto,escrito,proposta,erro,aviso,duracao_s,gravado_em,enviado_em,lido_em",
     fazenda_id: `eq.${fazenda}`,
     perfil_id: `eq.${eu}`,
     situacao: "in.(esperando,lendo,entendido,erro)",
@@ -145,6 +147,23 @@ export async function baixarRecados(fazenda) {
   });
   await guardar(fazenda, "recados", recados);
   return recados;
+}
+
+// Documentos que a pessoa mandou pelo app (script 88): os dos últimos 30 dias (no máximo 20).
+export async function baixarDocumentos(fazenda) {
+  const eu = sessao()?.usuario.id;
+  const desde = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
+  const documentos = await consultar("documentos_app", {
+    select: "codigo,situacao,nome_arquivo,legenda,tirado_em,enviado_em,aviso,tipo_documento,resposta,despesa_id,receita_id,extrato_id,lido_em,"
+      + "despesa:despesas(status),receita:receitas(status)", // a situação de hoje (pendente, aprovada, rejeitada)
+    fazenda_id: `eq.${fazenda}`,
+    perfil_id: `eq.${eu}`,
+    enviado_em: `gte.${desde}`,
+    order: "enviado_em.desc",
+    limit: 20,
+  });
+  await guardar(fazenda, "documentos", documentos);
+  return documentos;
 }
 
 // Inventário do rebanho (script 80): por categoria, elite, total e fotos. Só o financeiro.
@@ -173,6 +192,7 @@ export async function baixarTudo(fazenda) {
     baixarGastos(fazenda),
     baixarFluxo(fazenda),
     baixarRecados(fazenda),
+    baixarDocumentos(fazenda),
     baixarPastos(fazenda),
     baixarInventario(fazenda),
     baixarDietas(fazenda),

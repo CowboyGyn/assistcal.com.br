@@ -909,6 +909,34 @@ main:has(#fazendaPainel.pc.tela-cheia:not([hidden])) { max-width: none; }
 .voz-texto { font-style: italic; margin: 4px 0; }
 .voz-linha { white-space: pre-line; margin: 4px 0; }
 .voz-item + .voz-item { border-top: 1px dashed var(--borda, #444); padding-top: 4px; }
+.voz-escrever { display: grid; gap: 8px; }
+.voz-escrever textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px; border-radius: 8px;
+  border: 1px solid var(--borda); background: var(--fundo); color: var(--texto); resize: vertical; }
+.voz-escrever button { margin: 0; }
+#vozLista .consulta-resposta { margin-top: 6px; }
+
+/* Enviar documento (script 88) */
+#fazendaDocumento { display: grid; gap: 10px; }
+.doc-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.doc-botoes button { flex: 1 1 160px; margin: 0; }
+.doc-previa { display: grid; gap: 8px; }
+.doc-escolhidos { display: grid; gap: 6px; }
+.doc-escolhido { display: flex; align-items: center; gap: 10px; border: 1px solid var(--borda); border-radius: 8px; padding: 6px; }
+.doc-escolhido img { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; }
+.doc-escolhido span { flex: 1; overflow-wrap: anywhere; }
+.doc-escolhido .link, #fazendaPainel .doc-escolhido .link { margin: 0; flex: 0 0 auto; font-size: 1.2rem; }
+.doc-pdf { font-size: 2rem; flex: 0 0 56px !important; text-align: center; }
+#docLista details summary { cursor: pointer; color: var(--verde-vivo); margin-top: 4px; }
+#docLista .login-texto { text-align: left; margin: 4px 0 0; }
+
+/* Consultas rápidas (sem internet) */
+#fazendaConsultas { display: grid; gap: 10px; }
+.consulta-botoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.consulta-botoes button { margin: 0; }
+.consulta-botoes button.escolhida { outline: 3px solid var(--verde-vivo); }
+.consulta-resposta { white-space: pre-line; margin: 0; padding: 12px; border: 1px solid var(--borda); border-radius: 10px;
+  background: var(--fundo); text-align: left; line-height: 1.45; }
+#fazendaConsultas .login-texto { text-align: left; }
 
 /* Pastos e lotes (F4d2) */
 #fazendaPastos, #fazendaLotes { display: grid; gap: 10px; }

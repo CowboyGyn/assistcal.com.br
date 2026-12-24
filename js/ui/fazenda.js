@@ -6,7 +6,7 @@ import { entrar, sair, sessao, consultar, chamar, trocarSenha, pedirLinkSenha, v
 import { TERMOS_FAZENDA_VERSAO } from "../config.js";
 import { ler, apagarTudo, lerFila } from "../fazenda/local.js";
 import { lancar, sincronizar, descartar, jaViNovidades } from "../fazenda/sincronizar.js";
-import { GERAL, baixarInventario, baixarCadastros } from "../fazenda/carga.js";
+import { GERAL, baixarInventario, baixarCadastros, baixarRecados } from "../fazenda/carga.js";
 import { calcularDre, mesesDoDre } from "../fazenda/dre.js";
 import { montarParcelas } from "../fazenda/parcelas.js";
 import { pegarLocal, gpsLigado, ligarGps } from "../fazenda/gps.js";
@@ -24,6 +24,8 @@ import { ligarAnaliseFinanceira, desenharAnaliseFinanceira, esconderAnaliseFinan
 import { ligarAnalisePastos, desenharAnalisePastos, esconderAnalisePastos } from "./pastosanalise.js";
 import { ligarCentros, desenharCentros } from "./centros.js";
 import { ligarAnimalNovo, preencherAnimalNovo } from "./animalnovo.js";
+import { ligarDocumentos, desenharDocumentos, esconderDocumentos } from "./documentos.js";
+import { ligarConsultas, desenharConsultas, esconderConsultas } from "./consultas.js";
 import { sessaoAtual, loginAtivo } from "./login.js";
 import { conferirIdentidade } from "../fazenda/identidade.js";
 
@@ -346,6 +348,8 @@ let baixando = null; // fazenda que está sendo baixada agora (não baixa a mesm
 async function carregarRebanho(fazenda) {
   $("fazendaSync").hidden = !fazenda;
   $("fazendaVoz").hidden = !fazenda;
+  $("fazendaDocumento").hidden = !fazenda;
+  $("fazendaConsultas").hidden = !fazenda;
   $("formLeite").hidden = !fazenda;
   $("fazendaLeiteLote").hidden = !fazenda;
   $("formEvento").hidden = !fazenda;
@@ -371,6 +375,8 @@ async function carregarRebanho(fazenda) {
     esconderRelatorios();
     esconderInventario();
     esconderDietas();
+    esconderDocumentos();
+    esconderConsultas();
     return;
   }
   if (fazendaDoRebanho !== fazenda) {
@@ -414,11 +420,11 @@ async function atualizarRebanho(fazenda) {
 // Desenha tudo a partir das cópias do aparelho (não precisa de internet).
 async function desenharTudo(fazenda) {
   const lerCopia = (f, assunto) => ler(f, assunto).catch(() => undefined);
-  let [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos, fluxo, recados, pastos, inventario, dietas] = await Promise.all([
+  let [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos, fluxo, recados, pastos, inventario, dietas, documentos] = await Promise.all([
     lerCopia(fazenda, "rebanho"), lerCopia(fazenda, "despesas"), lerCopia(GERAL, "plano"), lerCopia(fazenda, "cadastros"),
     lerCopia(fazenda, "gerencial"), lerCopia(fazenda, "novidades"), lerCopia(fazenda, "historico"), lerCopia(fazenda, "manejo"),
     lerCopia(fazenda, "gastos"), lerCopia(fazenda, "fluxo"), lerCopia(fazenda, "recados"), lerCopia(fazenda, "pastos"),
-    lerCopia(fazenda, "inventario"), lerCopia(fazenda, "dietas"),
+    lerCopia(fazenda, "inventario"), lerCopia(fazenda, "dietas"), lerCopia(fazenda, "documentos"),
   ]);
   if (fazendaDoRebanho !== fazenda) return; // trocou de fazenda no meio
   // centros de custo DESTA fazenda (script 85): ativos nas listas de escolha, todos para mostrar o nome
@@ -429,6 +435,8 @@ async function desenharTudo(fazenda) {
   await desenharFila();
   copiaRecados = recados || null;
   await desenharRecados();
+  await desenharDocumentos(documentos);
+  desenharConsultas({ rebanho, despesas, gerencial, gastos }, CATEGORIAS);
   desenharNovidades(novidades?.valor || []);
   copiaHistorico = historico || null;
   desenharRebanho(rebanho);
@@ -542,6 +550,27 @@ $("btnGravar").addEventListener("click", () => {
 });
 $("btnVozApagar").addEventListener("click", limparGravacao);
 
+// Recado ESCRITO (script 89): entra na fila do aparelho e vai para a mesma fila da IA do recado de voz.
+$("btnVozTexto").addEventListener("click", umDeCadaVez(async () => {
+  const fazenda = fazendaDoRebanho;
+  const texto = $("vozTexto").value.trim();
+  if (fazenda == null) return;
+  if (texto.length < 3) {
+    erroVoz("Escreva a pergunta ou o recado.");
+    return;
+  }
+  erroVoz("");
+  try {
+    await lancar(fazenda, "recado_texto", { texto }, `✍️ “${texto.length > 60 ? `${texto.slice(0, 60)}…` : texto}”`);
+    $("vozTexto").value = "";
+    await desenharFila();
+    await desenharRecados();
+    atualizarRebanho(fazenda); // sobe agora, se houver internet
+  } catch (falha) {
+    erroVoz(falha.message);
+  }
+}));
+
 $("btnVozEnviar").addEventListener("click", async () => {
   const fazenda = fazendaDoRebanho;
   if (!gravado || fazenda == null) return;
@@ -564,17 +593,21 @@ $("btnVozEnviar").addEventListener("click", async () => {
 // Lista: os que esperam internet (fila do aparelho) + os do banco (na fila da IA, entendidos, com erro).
 async function desenharRecados() {
   const fila = (await minhaFila()).filter((i) => i.fazenda === fazendaDoRebanho);
-  const subindo = fila.filter((i) => i.operacao === "recado_voz" && i.situacao === "pendente");
+  const subindo = fila.filter((i) => ["recado_voz", "recado_texto"].includes(i.operacao) && i.situacao === "pendente");
   // decisão (lançar/descartar) já tomada e ainda na fila: não mostra os botões de novo
   const decididos = new Set(fila.filter((i) => i.operacao === "recado_decidir").map((i) => i.dados.codigo));
   const lista = copiaRecados?.valor || [];
   const linhas = [
     ...subindo.map((i) => `<div class="animal"><strong>⏳ ${escapar(i.resumo)}</strong>
-      <span class="animal-cat">gravado em ${quando(i.criada_em)}: esperando internet para subir</span></div>`),
+      <span class="animal-cat">${i.operacao === "recado_texto" ? "escrito" : "gravado"} em ${quando(i.criada_em)}: esperando internet para subir</span></div>`),
     ...lista.map((r) => {
-      const cabeca = `<strong>${SITUACAO_RECADO[r.situacao] || r.situacao}</strong>
-        <span class="animal-cat">gravado em ${quando(r.gravado_em || r.enviado_em)}${r.duracao_s ? ` · ${minSeg(r.duracao_s)}` : ""}</span>`;
-      const ouviu = r.texto ? `<p class="voz-texto">🎤 “${escapar(r.texto)}”</p>` : "";
+      const pergunta = r.situacao === "entendido" && r.proposta?.intencao === "pergunta";
+      const titulo = pergunta ? "💬 Resposta" : SITUACAO_RECADO[r.situacao] || r.situacao;
+      const cabeca = `<strong>${titulo}</strong>
+        <span class="animal-cat">${r.escrito ? "escrito" : "gravado"} em ${quando(r.gravado_em || r.enviado_em)}${r.duracao_s ? ` · ${minSeg(r.duracao_s)}` : ""}</span>`;
+      // recado escrito (script 89): mostra o que a pessoa escreveu; de voz: o que a IA ouviu
+      const ouviu = r.escrito ? `<p class="voz-texto">✍️ “${escapar(r.escrito)}”</p>`
+        : r.texto ? `<p class="voz-texto">🎤 “${escapar(r.texto)}”</p>` : "";
       const erro = r.erro ? `<p class="animal-alerta">${escapar(r.erro)}</p>` : "";
       const ocupada = r.situacao === "esperando" && r.aviso
         ? `<p class="login-texto">⏳ A IA está ocupada agora; eu tento de novo sozinho (pode levar algumas horas).</p>` : "";
@@ -583,7 +616,10 @@ async function desenharRecados() {
       }
       let corpo = "";
       let botoes = "";
-      if (r.situacao === "entendido") {
+      if (pergunta) {
+        corpo = `<p class="consulta-resposta">${escapar(r.proposta.resposta || "")}</p>`;
+        botoes = `<button type="button" class="link" data-recado-descartar="${r.codigo}" data-ja-vi="1">Já vi</button>`;
+      } else if (r.situacao === "entendido") {
         const itens = r.proposta?.itens || [];
         corpo = itens.map((it) => `<div class="voz-item"><p class="voz-linha">${escapar(it.linha)}</p>
           ${it.erros.map((e) => `<p class="animal-alerta">❌ ${escapar(e)}</p>`).join("")}
@@ -600,6 +636,32 @@ async function desenharRecados() {
   ];
   const situacao = copiaRecados?.em && lista.length ? `<p class="login-texto">Situação de ${quando(copiaRecados.em)}: sincronize para ver as novidades.</p>` : "";
   $("vozLista").innerHTML = linhas.length ? situacao + linhas.join("") : "";
+  espiarRecados(lista);
+}
+
+// Enquanto algum recado está na fila da IA, busca a situação de novo a cada 20 s (só esta lista):
+// a resposta de uma pergunta aparece sem precisar sincronizar.
+let espiandoRecados = null;
+function espiarRecados(lista) {
+  if (!lista.some((r) => ["esperando", "lendo"].includes(r.situacao))) {
+    clearTimeout(espiandoRecados);
+    espiandoRecados = null;
+    return;
+  }
+  if (espiandoRecados) return;
+  espiandoRecados = setTimeout(async () => {
+    espiandoRecados = null;
+    const fazenda = fazendaDoRebanho;
+    if (fazenda == null || !navigator.onLine || $("fazendaVoz").hidden) return;
+    try {
+      const recados = await baixarRecados(fazenda);
+      if (fazendaDoRebanho !== fazenda) return;
+      copiaRecados = { valor: recados, em: new Date().toISOString() };
+      await desenharRecados();
+    } catch {
+      espiarRecados(lista); // sem internet agora: tenta depois
+    }
+  }, 20000);
 }
 
 $("vozLista").addEventListener("click", async (e) => {
@@ -615,7 +677,7 @@ $("vozLista").addEventListener("click", async (e) => {
       for (const it of r.proposta.itens) await lancar(fazenda, it.operacao, it.dados, it.resumo);
       await lancar(fazenda, "recado_decidir", { codigo: lancarCod, decisao: "usado" }, "🎤 Recado de voz lançado");
     } else {
-      if (!confirm("Descartar este recado? Nada dele será lançado.")) return;
+      if (!e.target.dataset.jaVi && !confirm("Descartar este recado? Nada dele será lançado.")) return;
       await lancar(fazenda, "recado_decidir", { codigo: descartarCod, decisao: "descartado" }, "🗑️ Recado de voz descartado");
     }
     await desenharFila();
@@ -1615,8 +1677,14 @@ function mostrarResultado(r) {
   const linhas = [
     ...r.enviados.map(({ item, resposta }) => {
       const alertas = (resposta.alertas || []).flat().filter(Boolean);
+      if (item.operacao === "recado_texto") {
+        return `<p class="aviso ok">📤 Enviado: ${escapar(item.resumo)}. A IA vai entender e ele aparece no quadro 🎤 Recado ou pergunta.</p>`;
+      }
       if (item.operacao === "recado_voz") {
         return `<p class="aviso ok">📤 Enviado: ${escapar(item.resumo)}. A IA vai entender e ele aparece no quadro 🎤 Recado de voz.</p>`;
+      }
+      if (item.operacao === "documento") {
+        return `<p class="aviso ok">📤 Enviado: ${escapar(item.resumo)}. A IA vai ler e o resultado aparece no quadro 📎 Enviar documento.</p>`;
       }
       const numero = item.operacao === "despesa_nova" && resposta.despesa_id ? ` → despesa nº ${resposta.despesa_id}`
         : item.operacao === "animal_novo" && resposta.animal_id
@@ -1766,6 +1834,18 @@ formLeite.addEventListener("submit", umDeCadaVez(async (e) => {
     ok.hidden = true; // o resultado aparece no quadro 🔄 Sincronização
   }
 }));
+
+// Consultas rápidas sem internet mora em consultas.js.
+ligarConsultas();
+
+// Enviar documento (script 88) mora em documentos.js.
+ligarDocumentos({
+  fazenda: () => fazendaDoRebanho,
+  depoisDeLancar: async () => {
+    await desenharFila();
+    if (navigator.onLine) await atualizarRebanho(fazendaDoRebanho);
+  },
+});
 
 // Cadastrar animal (script 87) mora em animalnovo.js.
 ligarAnimalNovo({

@@ -7,7 +7,7 @@ const CHAVE = "minha-fazenda:abertos";
 const PADRAO = ["fazendaSync"];
 const CARTAO = "#fazendaPainel > .cartao[id]";
 // avisos que ficam sempre abertos (decisão do Weder, 24/12/2026): não se recolhem
-const SEMPRE_ABERTOS = new Set(["fazendaSync", "fazendaVoz", "fazendaDespesas"]);
+const SEMPRE_ABERTOS = new Set(["fazendaSync", "fazendaVoz", "fazendaDocumento", "fazendaDespesas"]);
 let abertos = new Set(PADRAO);
 
 function lerAbertos() {

@@ -29,10 +29,36 @@ async function enviarRecado(item) {
   });
 }
 
+// Recado ESCRITO (script 89): só o texto, sem arquivo; vai para a mesma fila da IA do recado de voz.
+function enviarTexto(item) {
+  return chamar("enviar_texto_app", {
+    p_codigo: item.codigo,
+    p_fazenda_id: item.fazenda,
+    p_texto: item.dados.texto,
+    p_escrito_em: item.criada_em,
+  });
+}
+
+// Documento (script 88): sobe a foto/PDF para a pasta da pessoa e põe na fila da IA.
+async function enviarDocumento(item) {
+  const tipo = item.dados.tipo;
+  const caminho = `${item.usuario}/${item.codigo}.${item.dados.extensao}`;
+  await subirArquivo("documentos", caminho, item.arquivo, tipo);
+  return chamar("enviar_documento_app", {
+    p_codigo: item.codigo,
+    p_fazenda_id: item.fazenda,
+    p_caminho: caminho,
+    p_tipo: tipo,
+    p_nome_arquivo: item.dados.nome_arquivo ?? null,
+    p_legenda: item.dados.legenda ?? null,
+    p_tirado_em: item.criada_em,
+  });
+}
+
 // Novo lançamento: entra na fila (vale mesmo sem internet).
 // local = onde a pessoa estava (script 60); vazio se ela desligou ou negou o GPS. O local da
 // fazenda já vem nos dados (operação fazenda_local) e não precisa de outro.
-// extra: campos a mais no item (ex.: { audio: Blob } no recado de voz).
+// extra: campos a mais no item (ex.: { audio: Blob } no recado de voz, { arquivo: Blob } no documento).
 export async function lancar(fazenda, operacao, dados, resumo, extra = {}) {
   const s = sessao();
   if (!s) throw new Error("Entre com o seu login.");
@@ -80,7 +106,9 @@ async function executar(fazenda) {
   const pendentes = (await lerFila()).filter((i) => i.situacao === "pendente" && i.usuario === s.usuario.id);
   for (const item of pendentes) {
     try {
-      const r = item.operacao === "recado_voz" ? await enviarRecado(item) : await chamar("executar_app", {
+      const r = item.operacao === "recado_voz" ? await enviarRecado(item)
+        : item.operacao === "documento" ? await enviarDocumento(item)
+        : item.operacao === "recado_texto" ? await enviarTexto(item) : await chamar("executar_app", {
         p_codigo: item.codigo,
         p_fazenda_id: item.fazenda,
         p_operacao: item.operacao,

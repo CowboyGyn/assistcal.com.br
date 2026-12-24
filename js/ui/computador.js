@@ -12,7 +12,8 @@ const CHAVE_CHEIA = "minha-fazenda:tela-cheia";
 
 // a ordem dos cartões aqui é a ordem na tela do computador
 export const SECOES = [
-  { id: "inicio", nome: "🏠 Início", cartoes: ["fazendaCabeca", "fazendaSync", "fazendaVoz"] },
+  { id: "inicio", nome: "🏠 Início", cartoes: ["fazendaCabeca", "fazendaSync", "fazendaVoz", "fazendaDocumento"] },
+  { id: "consultas", nome: "❓ Consultas", cartoes: ["fazendaConsultas"] },
   { id: "leite", nome: "🥛 Leite", cartoes: ["fazendaLeiteLote", "formLeite", "fazendaLeite", "fazendaLeiteAnalise"] },
   { id: "rebanho", nome: "🐄 Rebanho", cartoes: ["fazendaRebanho", "fazendaManejo", "fazendaReproAnalise", "fazendaRecriaAnalise", "formEvento", "formAnimalNovo", "formSanidade"] },
   { id: "pastos", nome: "🌱 Pastos e lotes", cartoes: ["fazendaPastos", "fazendaPastosAnalise", "fazendaSolo", "fazendaLotes"] },
@@ -105,7 +106,7 @@ function escolherAba(id, rolar = true) {
 
 // ---------- celular: menu de botões ----------
 // o que fica na tela do menu, nesta ordem ("menu" = os botões); a seção Início não tem botão
-const TELA_MENU = ["fazendaSync", "fazendaCabeca", "fazendaVoz", "fazendaDespesas", "menu"];
+const TELA_MENU = ["fazendaSync", "fazendaCabeca", "fazendaVoz", "fazendaDocumento", "fazendaDespesas", "menu"];
 const naSecaoCel = (secao) => secao.cartoes.filter((id) => id !== "fazendaCabeca");
 
 function desenharCelular() {
