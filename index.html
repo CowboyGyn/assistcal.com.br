@@ -1616,6 +1616,18 @@
             <div id="recriaTabela"></div>
           </details>
         </div>
+        <div id="fazendaColar" class="cartao" hidden>
+          <strong>📡 Alertas do colar (SenseHub)</strong>
+          <p class="login-texto">No SenseHub: Eventos → exportar em CSV. Envie o arquivo aqui: os cios, alertas de saúde e o que
+            foi lançado lá aparecem para você LANÇAR com um toque ou IGNORAR. O que já está no sistema não aparece de novo.</p>
+          <div class="doc-botoes">
+            <button type="button" id="btnColarArquivo" class="secundario">📤 Enviar arquivo do SenseHub</button>
+          </div>
+          <input type="file" id="colarArquivo" accept=".csv,text/csv" hidden>
+          <p id="erroColar" class="erro" role="alert" hidden></p>
+          <p id="colarSituacao" class="login-texto"></p>
+          <div id="colarLista" class="rebanho-lista"></div>
+        </div>
         <div id="fazendaManejo" class="cartao" hidden>
           <strong>📋 Manejo: o que fazer</strong>
           <p id="manejoSituacao" class="login-texto"></p>

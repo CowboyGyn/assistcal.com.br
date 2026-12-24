@@ -104,7 +104,9 @@ export async function baixarCadastros(fazenda) {
   const admin = !!perfil[0]?.administrador_sistema; // consulta SQL (script 78)
   // centros da fazenda: dono, gerente, técnico financeiro ou admin criam e inativam (script 85)
   const podeCentro = admin || papeis.some((p) => ["dono", "gerente", "tecnico_financeiro_gerencial"].includes(p.papel));
-  const cadastros = { touros, motivos, produtos, doencas, exames, procedimentos, local, podeLocal, admin, centros, podeCentro };
+  // lança no rebanho (dono, gerente, funcionário, técnico zootécnico ou admin): eventos do colar (script 91)
+  const podeRebanho = admin || papeis.some((p) => ["dono", "gerente", "funcionario", "tecnico_zootecnico"].includes(p.papel));
+  const cadastros = { touros, motivos, produtos, doencas, exames, procedimentos, local, podeLocal, admin, centros, podeCentro, podeRebanho };
   const gerais = centros.filter((x) => x.fazenda_id == null && x.ativo);
   await Promise.all([guardar(GERAL, "plano", { plano, centros: gerais }), guardar(fazenda, "cadastros", cadastros)]);
   return { plano, centros: gerais, ...cadastros };
@@ -181,6 +183,19 @@ export async function baixarDietas(fazenda) {
   return dietas;
 }
 
+// Eventos do colar (scripts 91 e 92): só os NOVOS (para lançar ou ignorar), mais recentes primeiro.
+export async function baixarColar(fazenda) {
+  const colar = await consultar("colar_eventos", {
+    select: "id,animal_id,animal_texto,quando,tipo,dados,texto",
+    fazenda_id: `eq.${fazenda}`,
+    situacao: "eq.novo",
+    order: "quando.desc",
+    limit: 200,
+  });
+  await guardar(fazenda, "colar", colar);
+  return colar;
+}
+
 export async function baixarTudo(fazenda) {
   const resultados = await Promise.allSettled([
     baixarRebanho(fazenda),
@@ -196,6 +211,7 @@ export async function baixarTudo(fazenda) {
     baixarPastos(fazenda),
     baixarInventario(fazenda),
     baixarDietas(fazenda),
+    baixarColar(fazenda),
   ]);
   return resultados.filter((r) => r.status === "rejected").map((r) => r.reason);
 }

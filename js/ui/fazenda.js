@@ -26,6 +26,7 @@ import { ligarCentros, desenharCentros } from "./centros.js";
 import { ligarAnimalNovo, preencherAnimalNovo } from "./animalnovo.js";
 import { ligarDocumentos, desenharDocumentos, esconderDocumentos } from "./documentos.js";
 import { ligarConsultas, desenharConsultas, esconderConsultas } from "./consultas.js";
+import { ligarColar, desenharColar, esconderColar } from "./colar.js";
 import { sessaoAtual, loginAtivo } from "./login.js";
 import { conferirIdentidade } from "../fazenda/identidade.js";
 
@@ -377,6 +378,7 @@ async function carregarRebanho(fazenda) {
     esconderDietas();
     esconderDocumentos();
     esconderConsultas();
+    esconderColar();
     return;
   }
   if (fazendaDoRebanho !== fazenda) {
@@ -420,11 +422,11 @@ async function atualizarRebanho(fazenda) {
 // Desenha tudo a partir das cópias do aparelho (não precisa de internet).
 async function desenharTudo(fazenda) {
   const lerCopia = (f, assunto) => ler(f, assunto).catch(() => undefined);
-  let [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos, fluxo, recados, pastos, inventario, dietas, documentos] = await Promise.all([
+  let [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos, fluxo, recados, pastos, inventario, dietas, documentos, colar] = await Promise.all([
     lerCopia(fazenda, "rebanho"), lerCopia(fazenda, "despesas"), lerCopia(GERAL, "plano"), lerCopia(fazenda, "cadastros"),
     lerCopia(fazenda, "gerencial"), lerCopia(fazenda, "novidades"), lerCopia(fazenda, "historico"), lerCopia(fazenda, "manejo"),
     lerCopia(fazenda, "gastos"), lerCopia(fazenda, "fluxo"), lerCopia(fazenda, "recados"), lerCopia(fazenda, "pastos"),
-    lerCopia(fazenda, "inventario"), lerCopia(fazenda, "dietas"), lerCopia(fazenda, "documentos"),
+    lerCopia(fazenda, "inventario"), lerCopia(fazenda, "dietas"), lerCopia(fazenda, "documentos"), lerCopia(fazenda, "colar"),
   ]);
   if (fazendaDoRebanho !== fazenda) return; // trocou de fazenda no meio
   // centros de custo DESTA fazenda (script 85): ativos nas listas de escolha, todos para mostrar o nome
@@ -437,6 +439,7 @@ async function desenharTudo(fazenda) {
   await desenharRecados();
   await desenharDocumentos(documentos);
   desenharConsultas({ rebanho, despesas, gerencial, gastos }, CATEGORIAS);
+  desenharColar(colar, cadastros, rebanho, await minhaFila());
   desenharNovidades(novidades?.valor || []);
   copiaHistorico = historico || null;
   desenharRebanho(rebanho);
@@ -1683,6 +1686,15 @@ function mostrarResultado(r) {
       if (item.operacao === "recado_voz") {
         return `<p class="aviso ok">📤 Enviado: ${escapar(item.resumo)}. A IA vai entender e ele aparece no quadro 🎤 Recado de voz.</p>`;
       }
+      if (item.operacao === "colar_enviar") {
+        const c = resposta.contagem || {};
+        return `<p class="aviso ok">📡 ${escapar(item.resumo)}: ${c.novo || 0} novo(s) para decidir no 📡 Alertas do colar`
+          + `${c.ja_lancado ? `, ${c.ja_lancado} já no sistema` : ""}${c.arquivado ? `, ${c.arquivado} antigo(s) (histórico)` : ""}`
+          + `${c.repetido ? `, ${c.repetido} já enviado(s) antes` : ""}${c.sem_animal ? `<br>⚠️ ${c.sem_animal} sem animal (nome do SenseHub diferente do cadastro)` : ""}.</p>`;
+      }
+      if (item.operacao === "colar_decidir" && resposta.ignorado) {
+        return `<p class="aviso ok">👍 ${escapar(item.resumo)}</p>`;
+      }
       if (item.operacao === "documento") {
         return `<p class="aviso ok">📤 Enviado: ${escapar(item.resumo)}. A IA vai ler e o resultado aparece no quadro 📎 Enviar documento.</p>`;
       }
@@ -1837,6 +1849,17 @@ formLeite.addEventListener("submit", umDeCadaVez(async (e) => {
 
 // Consultas rápidas sem internet mora em consultas.js.
 ligarConsultas();
+
+// Alertas do colar (SenseHub, scripts 91 e 92) moram em colar.js.
+ligarColar({
+  fazenda: () => fazendaDoRebanho,
+  nomeFazenda: () => lerGuardado(CHAVE_PERFIL)?.fazendas?.find((f) => f.id === fazendaDoRebanho)?.nome,
+  rotulo,
+  depoisDeLancar: async () => {
+    await desenharTudo(fazendaDoRebanho);
+    if (navigator.onLine) await atualizarRebanho(fazendaDoRebanho);
+  },
+});
 
 // Enviar documento (script 88) mora em documentos.js.
 ligarDocumentos({
@@ -2316,7 +2339,8 @@ formSanidade.addEventListener("submit", umDeCadaVez(async (e) => {
     if (!doenca) problema = "Escolha a doença.";
     else if (doenca.pede_quarto && !quartos.length) problema = "Marque o(s) quarto(s).";
     else {
-      Object.assign(evento, { doenca: doenca.codigo, quartos: doenca.pede_quarto ? quartos : null, gravidade: Number(f.gravidade.value) || null });
+      // sem quartos = sem o campo (o "quartos": null do JSON não é o vazio do SQL e o banco recusava)
+      Object.assign(evento, { doenca: doenca.codigo, ...(doenca.pede_quarto ? { quartos } : {}), gravidade: Number(f.gravidade.value) || null });
       oque = doenca.nome + (doenca.pede_quarto ? ` (${quartos.join(", ")})` : "");
       if (f.tratou.checked) {
         const [dados, p, nome] = dadosAplicacao(f);

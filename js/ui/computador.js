@@ -15,7 +15,7 @@ export const SECOES = [
   { id: "inicio", nome: "🏠 Início", cartoes: ["fazendaCabeca", "fazendaSync", "fazendaVoz", "fazendaDocumento"] },
   { id: "consultas", nome: "❓ Consultas", cartoes: ["fazendaConsultas"] },
   { id: "leite", nome: "🥛 Leite", cartoes: ["fazendaLeiteLote", "formLeite", "fazendaLeite", "fazendaLeiteAnalise"] },
-  { id: "rebanho", nome: "🐄 Rebanho", cartoes: ["fazendaRebanho", "fazendaManejo", "fazendaReproAnalise", "fazendaRecriaAnalise", "formEvento", "formAnimalNovo", "formSanidade"] },
+  { id: "rebanho", nome: "🐄 Rebanho", cartoes: ["fazendaRebanho", "fazendaColar", "fazendaManejo", "fazendaReproAnalise", "fazendaRecriaAnalise", "formEvento", "formAnimalNovo", "formSanidade"] },
   { id: "pastos", nome: "🌱 Pastos e lotes", cartoes: ["fazendaPastos", "fazendaPastosAnalise", "fazendaSolo", "fazendaLotes"] },
   { id: "dietas", nome: "🥗 Dietas", cartoes: ["fazendaDietasUso", "fazendaDieta", "fazendaAlimentos"] },
   { id: "financeiro", nome: "💰 Financeiro",

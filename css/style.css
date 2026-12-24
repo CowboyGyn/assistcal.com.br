@@ -1079,3 +1079,11 @@ main:has(#tela-fazenda:not([hidden]) #fazendaPainel.pc:not([hidden])) { max-widt
 #fazendaPainel.pc .despesa-revisao:not([hidden]) { display: grid; gap: 8px; position: sticky; top: calc(var(--topo-alto) + 12px); max-height: calc(100vh - var(--topo-alto) - 24px);
   overflow: auto; padding: 12px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--fundo); }
 #fazendaPainel.pc .despesas-area .animal.escolhida { outline: 2px solid var(--verde); outline-offset: 2px; border-radius: 8px; }
+
+/* Minha Fazenda: alertas do colar (scripts 91 e 92) */
+#colarLista .colar-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+#colarLista .colar-botoes button { margin: 0; }
+#colarLista .colar-form { display: grid; gap: 8px; margin-top: 8px; padding: 8px; border-radius: 8px; background: var(--superficie); }
+#colarLista .colar-form [hidden] { display: none; }
+#colarLista .marcar { display: flex; align-items: center; gap: 8px; justify-content: flex-start; }
+#colarLista .marcar input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; flex: none; }
