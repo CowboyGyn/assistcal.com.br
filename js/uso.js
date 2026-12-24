@@ -37,12 +37,17 @@ export function registrarUso(modulo, acao) {
 }
 
 // A versão em uso é o nome do cache do service worker deste endereço (ex.: "assist-cal-v34").
+// Nome da cópia guardada: o MESMO do sw.js ("ateg-cal" no /ateg-cal/, senão "assist-cal").
+// O que vai para a aba Uso usa o PREFIXO_VERSAO, que separa os endereços (assistcal.com.br = "assistcal").
+const PREFIXO_COPIA = (globalThis.location?.pathname ?? "").startsWith("/ateg-cal/") ? "ateg-cal" : "assist-cal";
+
 export async function versaoApp() {
   try {
     // durante a atualização há duas cópias (a velha e a nova): vale a de número maior
-    const numero = (k) => Number(k.slice(`${PREFIXO_VERSAO}-v`.length)) || 0;
-    const versoes = (await caches.keys()).filter((k) => k.startsWith(`${PREFIXO_VERSAO}-v`));
-    return versoes.sort((a, b) => numero(b) - numero(a))[0] ?? "";
+    const numeros = (await caches.keys())
+      .filter((k) => k.startsWith(`${PREFIXO_COPIA}-v`))
+      .map((k) => Number(k.slice(`${PREFIXO_COPIA}-v`.length)) || 0);
+    return numeros.length ? `${PREFIXO_VERSAO}-v${Math.max(...numeros)}` : "";
   } catch {
     return "";
   }
