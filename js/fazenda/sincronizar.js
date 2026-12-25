@@ -59,9 +59,19 @@ async function enviarDocumento(item) {
 // local = onde a pessoa estava (script 60); vazio se ela desligou ou negou o GPS. O local da
 // fazenda já vem nos dados (operação fazenda_local) e não precisa de outro.
 // extra: campos a mais no item (ex.: { audio: Blob } no recado de voz, { arquivo: Blob } no documento).
+// Fazenda só para consulta (script 99: fim do teste grátis ou assinatura vencida): texto 🔒 por fazenda.
+// O banco trava de novo (gatilho _trava_bloqueio); aqui é para avisar NA HORA, sem esperar subir.
+const bloqueios = new Map();
+export function definirBloqueio(fazenda, texto) {
+  if (texto) bloqueios.set(fazenda, texto);
+  else bloqueios.delete(fazenda);
+}
+
 export async function lancar(fazenda, operacao, dados, resumo, extra = {}) {
   const s = sessao();
   if (!s) throw new Error("Entre com o seu login.");
+  const descartar = operacao === "recado_decidir" && dados?.decisao === "descartado";
+  if (bloqueios.has(fazenda) && !descartar) throw new Error(bloqueios.get(fazenda));
   const local = operacao === "fazenda_local" ? null : await localDoLancamento();
   const item = {
     codigo: crypto.randomUUID(),

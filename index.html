@@ -930,7 +930,7 @@
         <article class="cartao termos">
           <h2>Minha Fazenda: Termos de uso e Política de privacidade</h2>
           <p class="sub">Módulo Minha Fazenda do Assist Cal · Versão <span id="versaoTermosFazenda"></span> ·
-            vigente desde 21/12/2026</p>
+            vigente desde 25/12/2026</p>
           <p>Estes termos valem para o módulo <b>Minha Fazenda</b>, no app e no WhatsApp. Eles completam os Termos
             de uso do Assist Cal: no que forem diferentes, para o Minha Fazenda valem estes.</p>
 
@@ -1053,10 +1053,12 @@
             <b>Lançamentos que ainda não subiram são perdidos</b> se você sair, limpar os dados do navegador ou
             fechar uma janela anônima: sincronize antes.</p>
 
-          <h3>13. Fazenda grátis e assinatura</h3>
-          <p>Cada pessoa pode ter uma fazenda grátis, com até 5 animais (machos com menos de 12 meses não contam).
-            Acima disso, ou para mais fazendas, é preciso assinatura, que é por fazenda. Valores e condições são
-            combinados com o responsável e podem mudar com aviso prévio no app.</p>
+          <h3>13. Teste grátis e assinatura</h3>
+          <p>Cada fazenda precisa da sua própria assinatura. Toda fazenda nova pode usar todas as funções de graça
+            por 60 dias, contados da data em que foi criada. Depois disso, sem assinatura (ou com ela vencida) a fazenda fica <b>só para consulta</b>:
+            nada é apagado e todos continuam vendo os dados, mas nenhum lançamento é aceito (no app e no WhatsApp)
+            até a assinatura ser liberada. Valores e condições são combinados com o responsável e podem mudar com
+            aviso prévio no app.</p>
 
           <h3>14. Mudanças nestes termos</h3>
           <p>Estes termos podem ser atualizados. Quando isso acontecer, o app e o WhatsApp avisarão e um novo aceite
@@ -1097,6 +1099,7 @@
           <h2 class="secao">Fazenda</h2>
           <div id="fazendaLista" class="lista-fazendas"></div>
           <p id="fazendaEscolhida" class="fazenda-escolhida"></p>
+          <div id="fazendaUso" class="aviso" hidden></div>
           <p id="fazendaAtualizado" class="login-texto"></p>
           <div id="fazendaLocal" class="fazenda-local" hidden>
             <p id="localSituacao" class="login-texto"></p>
@@ -2129,6 +2132,47 @@
           <div id="fluxoMeses"></div>
           <div id="fluxoProximas"></div>
         </div>
+        <div id="fazendaConciliacao" class="cartao" hidden>
+          <strong>🏦 Conciliação bancária</strong>
+          <p id="concSituacao" class="login-texto"></p>
+          <label id="concExtratoCampo" class="campo" hidden>
+            <span>Extrato</span>
+            <select id="concExtrato"></select>
+          </label>
+          <div id="concLista" class="rebanho-lista"></div>
+          <p id="erroConc" class="erro" role="alert" hidden></p>
+          <p id="okConc" class="aviso ok" hidden></p>
+        </div>
+        <div id="fazendaPagamentos" class="cartao" hidden>
+          <strong>💳 Pagar, receber e transferir</strong>
+          <p id="pagSituacao" class="login-texto"></p>
+          <label class="campo">
+            <span>Parcelas em aberto</span>
+            <select id="pagFiltro">
+              <option value="pagar">A pagar</option>
+              <option value="receber">A receber</option>
+              <option value="todas">Todas</option>
+            </select>
+          </label>
+          <div id="pagParcelas" class="rebanho-lista"></div>
+          <button type="button" id="btnTransferir" class="secundario">🔁 Transferir entre contas</button>
+          <form id="formTransferir" class="pastos-form" novalidate hidden>
+            <strong>Transferir entre contas da fazenda</strong>
+            <label class="campo"><span>Sai da conta</span><select name="origem"></select></label>
+            <label class="campo"><span>Entra na conta</span><select name="destino"></select></label>
+            <label class="campo"><span>Data</span><input name="data" type="date"></label>
+            <label class="campo"><span>Valor (R$)</span><input name="valor" type="text" inputmode="decimal" autocomplete="off" placeholder="ex.: 1.500,00"></label>
+            <label class="campo"><span>Descrição (opcional)</span><input name="descricao" type="text" maxlength="120" autocomplete="off" placeholder="ex.: pagamento da fatura do cartão"></label>
+            <button type="submit" class="primario">Transferir</button>
+            <button type="button" id="btnTransferirCancelar" class="link">Cancelar</button>
+          </form>
+          <details class="manejo">
+            <summary>Movimentos dos últimos 120 dias (estornar)</summary>
+            <div id="pagMovimentos" class="rebanho-lista"></div>
+          </details>
+          <p id="erroPag" class="erro" role="alert" hidden></p>
+          <p id="okPag" class="aviso ok" hidden></p>
+        </div>
         <div id="fazendaCentros" class="cartao" hidden>
           <strong>🏷️ Centros de custo</strong>
           <p class="login-texto">Para separar os gastos: os gerais (🔒) valem para todas as fazendas; crie os desta fazenda, como <b>Safra 2025/2026</b>. Centro de safra fica <b>fora do custo do leite</b> até fechar a safra. Precisa de internet para criar ou mudar.</p>
@@ -2154,6 +2198,63 @@
           <p id="erroCentro" class="erro" role="alert" hidden></p>
           <p id="okCentro" class="aviso ok" hidden></p>
           <button type="button" id="btnNovoCentro" class="secundario">➕ Novo centro de custo</button>
+        </div>
+        <div id="fazendaContas" class="cartao" hidden>
+          <strong>🏦 Contas financeiras</strong>
+          <p class="login-texto">Por onde o dinheiro da fazenda passa: banco, poupança, caixa, cartão de crédito, cooperativa ou laticínio. O <b>número da conta</b> é o que liga o extrato enviado à conta certa. Precisa de internet para cadastrar ou mudar.</p>
+          <div id="contasLista" class="rebanho-lista"></div>
+          <form id="formConta" class="pastos-form" novalidate hidden>
+            <strong id="tituloConta">Nova conta</strong>
+            <input name="id" type="hidden">
+            <label class="campo">
+              <span>Nome</span>
+              <input name="nome" type="text" maxlength="60" autocomplete="off" placeholder="ex.: Sicoob conta corrente">
+            </label>
+            <label class="campo">
+              <span>Tipo</span>
+              <select name="tipo">
+                <option value="conta_corrente">Conta corrente</option>
+                <option value="poupanca">Poupança</option>
+                <option value="caixa">Caixa (dinheiro em mãos)</option>
+                <option value="cartao_credito">Cartão de crédito</option>
+                <option value="cooperativa">Cooperativa / laticínio</option>
+              </select>
+            </label>
+            <label class="campo">
+              <span>Banco ou instituição (opcional)</span>
+              <input name="instituicao" type="text" maxlength="60" autocomplete="off" placeholder="ex.: Sicoob, Banco do Brasil, Nestlé">
+            </label>
+            <label class="campo" data-conta-para="conta_corrente poupanca cartao_credito cooperativa">
+              <span>Agência (opcional)</span>
+              <input name="agencia" type="text" maxlength="20" autocomplete="off" placeholder="ex.: 5024-5">
+            </label>
+            <label class="campo" data-conta-para="conta_corrente poupanca cartao_credito cooperativa">
+              <span>Número da conta (para o extrato achar a conta)</span>
+              <input name="numero" type="text" maxlength="30" autocomplete="off" placeholder="ex.: 72.784-9">
+            </label>
+            <label class="campo" data-conta-para="cartao_credito">
+              <span>Dia do fechamento da fatura</span>
+              <input name="dia_fechamento" type="number" min="1" max="31" inputmode="numeric">
+            </label>
+            <label class="campo" data-conta-para="cartao_credito">
+              <span>Dia do vencimento da fatura</span>
+              <input name="dia_vencimento" type="number" min="1" max="31" inputmode="numeric">
+            </label>
+            <label class="campo">
+              <span>Saldo inicial (R$; devendo: com o sinal de menos)</span>
+              <input name="saldo_inicial" type="text" inputmode="decimal" autocomplete="off" placeholder="ex.: 5.000,00 ou -1.200,00">
+            </label>
+            <label class="campo">
+              <span>Data do saldo inicial (os pagamentos contam a partir dela)</span>
+              <input name="data_saldo_inicial" type="date">
+            </label>
+            <p id="avisoContaCorrigir" class="login-texto" hidden>Se a conta já tem pagamentos lançados, o saldo inicial, a data dele e o tipo <b>não mudam</b>. Se estão errados, inative a conta (com o motivo) e cadastre outra.</p>
+            <button type="submit" class="primario">Salvar</button>
+            <button type="button" id="btnContaCancelar" class="link">Cancelar</button>
+          </form>
+          <p id="erroConta" class="erro" role="alert" hidden></p>
+          <p id="okConta" class="aviso ok" hidden></p>
+          <button type="button" id="btnNovaConta" class="secundario">➕ Nova conta</button>
         </div>
         <div id="fazendaInventario" class="cartao" hidden>
           <strong>💰 Inventário do rebanho</strong>

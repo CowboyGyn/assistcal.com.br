@@ -5,8 +5,9 @@ import { umDeCadaVez } from "../fazenda/trava.js";
 import { entrar, sair, sessao, consultar, chamar, trocarSenha, pedirLinkSenha, voltaDoLink, ErroFazenda } from "../fazenda/api.js";
 import { TERMOS_FAZENDA_VERSAO } from "../config.js";
 import { ler, apagarTudo, lerFila } from "../fazenda/local.js";
-import { lancar, sincronizar, descartar, jaViNovidades } from "../fazenda/sincronizar.js";
-import { GERAL, baixarInventario, baixarCadastros, baixarRecados } from "../fazenda/carga.js";
+import { lancar, sincronizar, descartar, jaViNovidades, definirBloqueio } from "../fazenda/sincronizar.js";
+import { avisoDoUso, linksContato } from "../fazenda/uso.js";
+import { GERAL, baixarInventario, baixarCadastros, baixarRecados, baixarDespesas, baixarGerencial, baixarFluxo, baixarConciliacao, baixarFinanceiro } from "../fazenda/carga.js";
 import { calcularDre, mesesDoDre } from "../fazenda/dre.js";
 import { montarParcelas } from "../fazenda/parcelas.js";
 import { pegarLocal, gpsLigado, ligarGps } from "../fazenda/gps.js";
@@ -23,6 +24,9 @@ import { ligarAnaliseRecria, desenharAnaliseRecria, esconderAnaliseRecria } from
 import { ligarAnaliseFinanceira, desenharAnaliseFinanceira, esconderAnaliseFinanceira } from "./financeanalise.js";
 import { ligarAnalisePastos, desenharAnalisePastos, esconderAnalisePastos } from "./pastosanalise.js";
 import { ligarCentros, desenharCentros } from "./centros.js";
+import { ligarContas, desenharContas } from "./contas.js";
+import { ligarConciliacao, desenharConciliacao } from "./conciliacao.js";
+import { ligarPagamentos, desenharPagamentos } from "./pagamentos.js";
 import { ligarAnimalNovo, preencherAnimalNovo } from "./animalnovo.js";
 import { ligarDocumentos, desenharDocumentos, esconderDocumentos } from "./documentos.js";
 import { ligarConsultas, desenharConsultas, esconderConsultas } from "./consultas.js";
@@ -420,13 +424,39 @@ async function atualizarRebanho(fazenda) {
 }
 
 // Desenha tudo a partir das cópias do aparelho (não precisa de internet).
+// Teste grátis / assinatura / só consulta (script 99). Bloqueada: os cartões só de lançar somem
+// (CSS .so-consulta) e a fila recusa na hora com a mensagem 🔒 (o banco trava de novo).
+function desenharUso(fazenda, cadastros) {
+  const uso = cadastros?.valor.uso || null;
+  const aviso = avisoDoUso(uso);
+  const caixa = $("fazendaUso");
+  const bloqueada = aviso?.nivel === "bloqueada";
+  definirBloqueio(fazenda, bloqueada ? aviso.texto : null);
+  $("fazendaPainel").classList.toggle("so-consulta", bloqueada);
+  if (!aviso) {
+    caixa.hidden = true;
+    caixa.innerHTML = "";
+    return;
+  }
+  const links = linksContato(uso.contato);
+  const botoes = [
+    links.whatsapp ? `<a href="${escapar(links.whatsapp)}" target="_blank" rel="noopener">💬 WhatsApp ${escapar(uso.contato.whatsapp)}</a>` : "",
+    links.email ? `<a href="${escapar(links.email)}">✉️ ${escapar(uso.contato.email)}</a>` : "",
+  ].filter(Boolean).join(" · ");
+  caixa.className = `aviso ${aviso.nivel === "bloqueada" ? "atencao" : aviso.nivel === "vence" ? "atencao" : "ok"}`;
+  caixa.innerHTML = `<p>${escapar(aviso.texto)}</p>${botoes ? `<p class="uso-contato">${botoes}</p>` : ""}`
+    + (bloqueada ? `<p class="login-texto">Você continua vendo tudo; os cartões de lançar ficam escondidos até a liberação.</p>` : "");
+  caixa.hidden = false;
+}
+
 async function desenharTudo(fazenda) {
   const lerCopia = (f, assunto) => ler(f, assunto).catch(() => undefined);
-  let [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos, fluxo, recados, pastos, inventario, dietas, documentos, colar] = await Promise.all([
+  let [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos, fluxo, recados, pastos, inventario, dietas, documentos, colar, conciliacao, financeiro] = await Promise.all([
     lerCopia(fazenda, "rebanho"), lerCopia(fazenda, "despesas"), lerCopia(GERAL, "plano"), lerCopia(fazenda, "cadastros"),
     lerCopia(fazenda, "gerencial"), lerCopia(fazenda, "novidades"), lerCopia(fazenda, "historico"), lerCopia(fazenda, "manejo"),
     lerCopia(fazenda, "gastos"), lerCopia(fazenda, "fluxo"), lerCopia(fazenda, "recados"), lerCopia(fazenda, "pastos"),
     lerCopia(fazenda, "inventario"), lerCopia(fazenda, "dietas"), lerCopia(fazenda, "documentos"), lerCopia(fazenda, "colar"),
+    lerCopia(fazenda, "conciliacao"), lerCopia(fazenda, "financeiro"),
   ]);
   if (fazendaDoRebanho !== fazenda) return; // trocou de fazenda no meio
   // centros de custo DESTA fazenda (script 85): ativos nas listas de escolha, todos para mostrar o nome
@@ -457,6 +487,7 @@ async function desenharTudo(fazenda) {
   preencherAnimalNovo(rebanho, cadastros, despesas);
   preencherSanidade(rebanho, cadastros);
   preencherDespesa(plano);
+  desenharUso(fazenda, cadastros);
   await desenharLocal(cadastros);
   await desenharDespesas(despesas, plano, cadastros);
   desenharGerencial(gerencial);
@@ -468,6 +499,9 @@ async function desenharTudo(fazenda) {
   desenharRelatorios({ rebanho, historico, pastos, gastos, plano, cadastros });
   desenharFluxo(fluxo);
   desenharCentros(cadastros);
+  desenharContas(cadastros, gerencial);
+  desenharConciliacao(conciliacao, plano, financeiro);
+  desenharPagamentos(financeiro);
 }
 
 // ---------- Recado de voz (etapa F3, script 63): gravar agora, a IA entende depois ----------
@@ -916,7 +950,7 @@ function desenharGerencial(copia) {
         ${saldos.map((c) => `<tr><td>${escapar(c.nome)}</td><td class="num">${valorBr(Number(c.saldo_atual))}</td></tr>`).join("")}
         <tr class="total"><td>Saldo total</td><td class="num">${valorBr(total)}</td></tr>
       </tbody></table>`
-    : "";
+    : `<p class="login-texto">Nenhuma conta financeira ativa nesta fazenda: cadastre em <b>🏦 Contas financeiras</b> para ver os saldos aqui.</p>`;
 
   const meses = mesesDoDre(dre);
   campoMes.hidden = !meses.length;
@@ -1888,6 +1922,31 @@ ligarCentros({
   depoisDeMudar: async () => {
     await baixarCadastros(fazendaDoRebanho);
     await desenharTudo(fazendaDoRebanho);
+  },
+});
+
+// conciliação bancária (scripts 95 e 96): direto no banco; depois baixa de novo a conciliação,
+// os saldos, o fluxo e as despesas (uma parcela pode ter sido paga)
+// mexeu no dinheiro (conciliou, pagou, transferiu, estornou): baixa de novo o que muda
+async function depoisDoFinanceiro() {
+  const fazenda = fazendaDoRebanho;
+  await Promise.allSettled([baixarConciliacao(fazenda), baixarFinanceiro(fazenda), baixarGerencial(fazenda),
+    baixarFluxo(fazenda), baixarDespesas(fazenda)]);
+  await desenharTudo(fazenda);
+}
+ligarConciliacao({ fazenda: () => fazendaDoRebanho, quando, depoisDeMudar: depoisDoFinanceiro });
+// pagar, receber, transferir e estornar sem extrato (script 98)
+ligarPagamentos({ fazenda: () => fazendaDoRebanho, quando, depoisDeMudar: depoisDoFinanceiro });
+
+// contas financeiras (script 94): mudou uma conta = baixa de novo os cadastros, a lista das
+// parcelas (despesas) e os saldos (gerencial)
+ligarContas({
+  fazenda: () => fazendaDoRebanho,
+  depoisDeMudar: async () => {
+    const fazenda = fazendaDoRebanho;
+    await Promise.allSettled([baixarCadastros(fazenda), baixarDespesas(fazenda), baixarGerencial(fazenda),
+      baixarFinanceiro(fazenda), baixarConciliacao(fazenda)]);
+    await desenharTudo(fazenda);
   },
 });
 

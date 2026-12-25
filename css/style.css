@@ -1087,3 +1087,35 @@ main:has(#tela-fazenda:not([hidden]) #fazendaPainel.pc:not([hidden])) { max-widt
 #colarLista .colar-form [hidden] { display: none; }
 #colarLista .marcar { display: flex; align-items: center; gap: 8px; justify-content: flex-start; }
 #colarLista .marcar input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; flex: none; }
+
+/* Conciliação bancária: botões de cada linha um embaixo do outro, texto à esquerda */
+#concLista .conc-botoes { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-top: 6px; }
+#concLista .conc-botoes .secundario, #concLista .conc-botoes .primario { text-align: left; white-space: normal; max-width: none; }
+#concLista .conc-botoes .link { align-self: flex-start; }
+#concLista .conc-form { margin-top: 8px; display: grid; gap: 8px; }
+
+/* Fazenda só para consulta (script 99): some TUDO o que lança, altera ou anula; ver, filtrar e baixar continua.
+   Cartão ou botão NOVO que lança: acrescentar aqui (o banco trava de qualquer jeito, isto é para não mostrar). */
+#fazendaPainel.so-consulta :is(
+  /* cartões só de lançar */
+  #fazendaVoz, #fazendaDocumento, #fazendaLeiteLote, #formLeite, #fazendaColar,
+  #formEvento, #formAnimalNovo, #formSanidade, #fazendaDieta, #formDespesa,
+  /* botões e formulários fixos dentro de cartões de consulta */
+  #btnLocalFazenda, #btnNovoPiquete, #formPiquete, #formPastejo, #btnNovaAdubacao, #btnNovaAnalise,
+  #formAdubacao, #formAnalise, #btnNovoLote, #btnMoverAnimais, #formLote, #formMover,
+  #btnNovoAlimento, #formAlimento, #formPrecoAlimento, #btnNovaDieta, #formDieta,
+  #btnTransferir, #formTransferir, #btnNovoCentro, #formCentro, #btnNovaConta, #formConta,
+  #btnInvValores, #btnInvFoto, #formInvValores,
+  /* botões desenhados nas listas */
+  [data-revisar], [data-rejeitar], [data-recado-lancar], [data-lancar], [data-ignorar],
+  [data-piquete-corrigir], [data-piquete-inativar], [data-pastejo-entrada], [data-pastejo-saida],
+  [data-pastejo-completar], [data-pastejo-anular], [data-pastejo-altura], [data-altura-anular],
+  [data-lote-pastejo], [data-lote-mover], [data-lote-corrigir], [data-lote-inativar],
+  [data-solo-anular], [data-solo-produto], [data-dieta-anular],
+  [data-alimento-corrigir], [data-alimento-preco], [data-alimento-inativar],
+  [data-centro-corrigir], [data-centro-inativar], [data-conta-corrigir], [data-conta-inativar],
+  [data-anular], [data-conc], [data-pag]
+) { display: none !important; }
+#fazendaUso p { margin: 0; }
+#fazendaUso p + p { margin-top: 6px; }
+#fazendaUso a { font-weight: 600; }

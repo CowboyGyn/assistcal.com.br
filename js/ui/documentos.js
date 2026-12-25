@@ -9,7 +9,7 @@ import { sessao } from "../fazenda/api.js";
 import { baixarDocumentos } from "../fazenda/carga.js";
 import {
   tipoDoArquivo, conferirArquivo, precisaConverter, extensaoDe, tamanhoReduzido, tamanhoBr, tituloDocumento,
-  QUALIDADE_JPG,
+  QUALIDADE_JPG, nomeDoDocumento,
 } from "../fazenda/documento.js";
 
 const ESPIAR_S = 20;              // enquanto algum está na fila da IA, olha de novo a cada 20 s
@@ -55,7 +55,7 @@ async function fotoParaJpg(arquivo) {
   return blob;
 }
 
-async function preparar(arquivos) {
+async function preparar(arquivos, daCamera = false) {
   erroDoc("");
   for (const arquivo of arquivos) {
     const problema = conferirArquivo(arquivo);
@@ -69,7 +69,7 @@ async function preparar(arquivos) {
       const tipo = precisaConverter(tipoOriginal) ? "image/jpeg" : tipoOriginal;
       escolhidos.push({
         blob, tipo, tamanho: blob.size,
-        nome: arquivo.name || (tipo === "application/pdf" ? "documento.pdf" : "foto.jpg"),
+        nome: nomeDoDocumento(arquivo.name, tipo, daCamera),
         previa: tipo.startsWith("image/") ? URL.createObjectURL(blob) : null,
       });
     } catch (falha) {
@@ -175,7 +175,7 @@ export function ligarDocumentos(o) {
     $(id).addEventListener("change", async (e) => {
       const arquivos = [...e.target.files];
       e.target.value = ""; // deixa escolher o mesmo arquivo de novo
-      await preparar(arquivos);
+      await preparar(arquivos, id === "docCamera");
     });
   }
   $("docEscolhidos").addEventListener("click", (e) => {

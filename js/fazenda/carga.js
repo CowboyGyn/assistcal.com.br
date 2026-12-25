@@ -20,8 +20,8 @@ export async function baixarRebanho(fazenda) {
     // quem está em carência (script 52): o dia em que o leite/carne libera
     consultar("carencias_ativas", { select: "animal_id,leite_liberado_em,carne_liberada_em,produtos", fazenda_id: `eq.${fazenda}` }),
   ]);
-  // limite da fazenda grátis (script 75): null = fazenda paga. Se falhar, segue sem o aviso.
-  const limite = await chamar("aviso_limite_app", { p_fazenda_id: fazenda }).catch(() => null);
+  // o limite de animais da fazenda grátis acabou (script 99): virou o teste grátis de 60 dias
+  const limite = null;
   const rebanho = { animais, painel, carencias, limite };
   await guardar(fazenda, "rebanho", rebanho);
   return rebanho;
@@ -80,7 +80,7 @@ export async function baixarDespesas(fazenda) {
 
 // Cadastros: plano de contas e centros (gerais) + touros e motivos de saída (para lançar no rebanho).
 export async function baixarCadastros(fazenda) {
-  const [plano, centros, touros, motivos, produtos, doencas, exames, procedimentos] = await Promise.all([
+  const [plano, centros, touros, motivos, produtos, doencas, exames, procedimentos, contas] = await Promise.all([
     consultar("plano_contas", { select: "id,codigo,nome,tipo,natureza", analitica: "eq.true", ativa: "eq.true", order: "codigo" }),
     // centros (script 85): os gerais + os DESTA fazenda, inclusive os inativos (para o nome no histórico)
     consultar("centros_custo", { select: "id,nome,tipo,fazenda_id,ativo,motivo_inativo", or: `(fazenda_id.is.null,fazenda_id.eq.${fazenda})`, order: "nome" }),
@@ -91,13 +91,20 @@ export async function baixarCadastros(fazenda) {
     consultar("doencas_sanitarias", { select: "codigo,grupo,nome,pede_quarto", ativo: "eq.true", order: "grupo,nome" }),
     consultar("exames_sanitarios_lista", { select: "codigo,nome,tipo_resultado,unidade", ativo: "eq.true", order: "nome" }),
     consultar("procedimentos_lista", { select: "codigo,nome,sexo", ativo: "eq.true", order: "nome" }),
+    // contas financeiras da fazenda, inclusive as inativas (script 94; só o financeiro recebe, pelo RLS)
+    consultar("contas_financeiras", {
+      select: "id,nome,tipo,instituicao,agencia,numero,saldo_inicial,data_saldo_inicial,dia_fechamento,dia_vencimento,ativa,motivo_inativacao,inativada_em",
+      fazenda_id: `eq.${fazenda}`, order: "nome",
+    }),
   ]);
   // GPS (script 60): o local gravado da fazenda e se a pessoa pode gravá-lo (dono, gerente ou admin)
   const eu = sessao()?.usuario.id;
-  const [fazendas, papeis, perfil] = await Promise.all([
+  const [fazendas, papeis, perfil, uso] = await Promise.all([
     consultar("fazendas", { select: "latitude,longitude,precisao_m", id: `eq.${fazenda}` }),
     consultar("membros_fazenda", { select: "papel", fazenda_id: `eq.${fazenda}`, perfil_id: `eq.${eu}`, data_fim: "is.null" }),
     consultar("perfis", { select: "administrador_sistema", id: `eq.${eu}` }),
+    // teste grátis / assinatura / só consulta (script 99). Falhou = null (sem aviso; o banco trava de qualquer jeito)
+    chamar("situacao_uso", { p_fazenda_id: fazenda }).catch(() => null),
   ]);
   const local = fazendas[0] || {};
   const podeLocal = !!perfil[0]?.administrador_sistema || papeis.some((p) => ["dono", "gerente"].includes(p.papel));
@@ -106,7 +113,7 @@ export async function baixarCadastros(fazenda) {
   const podeCentro = admin || papeis.some((p) => ["dono", "gerente", "tecnico_financeiro_gerencial"].includes(p.papel));
   // lança no rebanho (dono, gerente, funcionário, técnico zootécnico ou admin): eventos do colar (script 91)
   const podeRebanho = admin || papeis.some((p) => ["dono", "gerente", "funcionario", "tecnico_zootecnico"].includes(p.papel));
-  const cadastros = { touros, motivos, produtos, doencas, exames, procedimentos, local, podeLocal, admin, centros, podeCentro, podeRebanho };
+  const cadastros = { touros, motivos, produtos, doencas, exames, procedimentos, local, podeLocal, admin, centros, podeCentro, podeRebanho, contas, podeConta: podeCentro, uso };
   const gerais = centros.filter((x) => x.fazenda_id == null && x.ativo);
   await Promise.all([guardar(GERAL, "plano", { plano, centros: gerais }), guardar(fazenda, "cadastros", cadastros)]);
   return { plano, centros: gerais, ...cadastros };
@@ -118,7 +125,7 @@ export async function baixarGerencial(fazenda) {
   const [dre, litros, saldos, concentrado] = await Promise.all([
     consultar("dre_mensal", { select: "competencia,linha,centro_nome,valor", fazenda_id: `eq.${fazenda}` }),
     consultar("litros_competencia", { select: "competencia,litros", fazenda_id: `eq.${fazenda}` }),
-    consultar("saldo_contas", { select: "id,nome,tipo,saldo_atual", fazenda_id: `eq.${fazenda}`, order: "id" }),
+    consultar("saldo_contas", { select: "id,nome,tipo,saldo_atual", fazenda_id: `eq.${fazenda}`, ativa: "eq.true", order: "id" }),
     // concentrado (protéico 2.01.01.01 + energético 2.01.01.02 + minerais/aditivos 2.01.01.03), aprovado e dentro do custo
     consultar("resultado_competencia", {
       select: "competencia,valor", fazenda_id: `eq.${fazenda}`, codigo: "in.(2.01.01.01,2.01.01.02,2.01.01.03)", entra_no_custo_producao: "is.true",
@@ -196,6 +203,22 @@ export async function baixarColar(fazenda) {
   return colar;
 }
 
+// Conciliação bancária (script 95): extratos, linhas pendentes com os candidatos e a sugestão da IA,
+// e as resolvidas de 90 dias. Só o financeiro recebe (os outros: {financeiro: false}).
+export async function baixarConciliacao(fazenda) {
+  const dados = await chamar("extratos_app", { p_fazenda_id: fazenda });
+  await guardar(fazenda, "conciliacao", dados);
+  return dados;
+}
+
+// Financeiro (script 98): contas com saldo, parcelas em aberto e movimentos de 120 dias.
+// Só o financeiro recebe (os outros: {financeiro: false}).
+export async function baixarFinanceiro(fazenda) {
+  const dados = await chamar("financeiro_app", { p_fazenda_id: fazenda });
+  await guardar(fazenda, "financeiro", dados);
+  return dados;
+}
+
 export async function baixarTudo(fazenda) {
   const resultados = await Promise.allSettled([
     baixarRebanho(fazenda),
@@ -212,6 +235,8 @@ export async function baixarTudo(fazenda) {
     baixarInventario(fazenda),
     baixarDietas(fazenda),
     baixarColar(fazenda),
+    baixarConciliacao(fazenda),
+    baixarFinanceiro(fazenda),
   ]);
   return resultados.filter((r) => r.status === "rejected").map((r) => r.reason);
 }

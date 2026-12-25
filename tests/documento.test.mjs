@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tipoDoArquivo, conferirArquivo, tamanhoReduzido, extensaoDe, tituloDocumento, tamanhoBr } from "../js/fazenda/documento.js";
+import { tipoDoArquivo, conferirArquivo, tamanhoReduzido, extensaoDe, tituloDocumento, tamanhoBr, nomeDoDocumento } from "../js/fazenda/documento.js";
 
 test("tipo pelo type ou pela extensão", () => {
   assert.equal(tipoDoArquivo({ type: "image/jpg", name: "a.jpg" }), "image/jpeg");
@@ -50,4 +50,14 @@ test("título da situação", () => {
   assert.equal(tituloDocumento({ situacao: "esperando", aviso: "503" }), "🕐 A IA está ocupada: tento de novo sozinho");
   assert.equal(tituloDocumento({ situacao: "esperando" }), "🕐 Na fila da IA");
   assert.equal(tituloDocumento({ situacao: "lendo" }), "🔎 A IA está lendo");
+});
+
+test("nome da foto da câmera vira 'Foto dd/mm hh:mm'", () => {
+  const agora = new Date(2026, 11, 24, 11, 58);
+  assert.equal(nomeDoDocumento("1735139887123.jpg", "image/jpeg", false, agora), "Foto 24/12 11:58.jpg");
+  assert.equal(nomeDoDocumento("IMG_20261224_115800.jpg", "image/jpeg", true, agora), "Foto 24/12 11:58.jpg");
+  assert.equal(nomeDoDocumento("image.jpg", "image/jpeg", false, agora), "Foto 24/12 11:58.jpg");
+  assert.equal(nomeDoDocumento("", "application/pdf", false, agora), "Documento 24/12 11:58.pdf");
+  assert.equal(nomeDoDocumento("nota do posto.pdf", "application/pdf", false, agora), "nota do posto.pdf");
+  assert.equal(nomeDoDocumento("Extrato Sicoob 12-2026.pdf", "application/pdf", false, agora), "Extrato Sicoob 12-2026.pdf");
 });

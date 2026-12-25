@@ -63,3 +63,15 @@ export function tituloDocumento(d) {
   if (d.situacao === "lendo") return "🔎 A IA está lendo";
   return d.aviso ? "🕐 A IA está ocupada: tento de novo sozinho" : "🕐 Na fila da IA";
 }
+
+// Nome que o documento ganha na lista. Foto da câmera (ou nome que é só número, como
+// "1735139887123.jpg", ou "image.jpg") vira "Foto 24/12 11:58.jpg" (PDF: "Documento ...").
+// Nome de verdade ("nota posto.pdf") fica como está.
+export function nomeDoDocumento(nomeOriginal, tipo, daCamera = false, agora = new Date()) {
+  const base = String(nomeOriginal || "").replace(/\.[^.]*$/, "").trim();
+  const semNome = !base || !/[a-zà-ú]/i.test(base) || /^(image|img|photo|foto|imagem)$/i.test(base);
+  if (!daCamera && !semNome) return String(nomeOriginal).trim();
+  const dois = (n) => String(n).padStart(2, "0");
+  const quando = `${dois(agora.getDate())}/${dois(agora.getMonth() + 1)} ${dois(agora.getHours())}:${dois(agora.getMinutes())}`;
+  return `${tipo === "application/pdf" ? "Documento" : "Foto"} ${quando}.${extensaoDe(tipo)}`;
+}

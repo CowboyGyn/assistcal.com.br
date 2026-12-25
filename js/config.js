@@ -10,7 +10,7 @@ export const TERMOS_VERSAO = "1.1";
 
 // Termos do Minha Fazenda: a MESMA versão da função versao_termos_fazenda() do banco (script 61).
 // Mudou o texto? Aumente aqui e no banco: todos aceitam de novo.
-export const TERMOS_FAZENDA_VERSAO = "1.0";
+export const TERMOS_FAZENDA_VERSAO = "1.1";
 
 export const DIAS_SESSAO = 30;
 
