@@ -5,6 +5,7 @@ import { trouxeDados } from "./migrar-receber.js";
 import { montarPacote, CHAVE_LEVOU } from "./migrar.js";
 import { $ } from "./ui/comum.js";
 import { ligarTema } from "./tema.js";
+import { ligarVerSenha } from "./ui/versenha.js";
 import { TERMOS_VERSAO, APP_URL, ENDERECO_ANTIGO } from "./config.js";
 import {
   iniciarLogin,
@@ -31,6 +32,7 @@ import "./ui/convite.js";
 import { sairDoMinhaFazenda, linkDeSenha } from "./ui/fazenda.js";
 
 ligarTema();
+ligarVerSenha();
 
 const ROTAS = {
   "": { tela: "tela-inicio", titulo: "Assist Cal" },

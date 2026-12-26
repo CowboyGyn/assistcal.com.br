@@ -906,6 +906,34 @@
             <p id="erroFazendaEntrar" class="erro" role="alert" hidden></p>
             <button type="submit" class="primario">Entrar</button>
             <button type="button" id="btnFazendaEsqueci" class="link">Esqueci a senha</button>
+            <button type="button" id="btnFazendaCriar" class="secundario">Ainda não tem conta? Criar conta</button>
+          </form>
+          <form id="formFazendaCriar" class="cartao" novalidate hidden>
+            <h3>Criar conta no Minha Fazenda</h3>
+            <div id="fazendaCriarSemCalc" hidden>
+              <p class="aviso atencao">Para criar a conta, entre primeiro no <b>Assist Cal</b> com o seu celular
+                (ou faça o "Primeiro acesso" dele). O Minha Fazenda usa o mesmo nome e o mesmo celular.</p>
+              <button type="button" id="btnCriarEntrarCalc" class="primario">Entrar no Assist Cal</button>
+            </div>
+            <div id="fazendaCriarCampos">
+              <p class="login-texto">Nome e celular vêm do seu login do Assist Cal:</p>
+              <p class="login-texto"><b id="fazendaCriarNome"></b> · <span id="fazendaCriarCelular"></span></p>
+              <label class="campo">
+                <span>E-mail</span>
+                <input name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="off" required>
+              </label>
+              <label class="campo">
+                <span>Senha do Minha Fazenda (6 ou mais letras e números)</span>
+                <input name="senha" type="password" autocomplete="new-password" required>
+              </label>
+              <label class="campo">
+                <span>Repita a senha</span>
+                <input name="senha2" type="password" autocomplete="new-password" required>
+              </label>
+              <button type="submit" class="primario">Criar conta</button>
+            </div>
+            <p id="okFazendaCriar" class="aviso ok" hidden></p>
+            <button type="button" id="btnCriarVoltarEntrar" class="link">Voltar para Entrar</button>
           </form>
           <form id="formFazendaEsqueci" class="cartao" novalidate hidden>
             <p class="login-texto">Digite o seu e-mail. Vou mandar um link para você criar uma senha nova.
@@ -1099,6 +1127,25 @@
           <h2 class="secao">Fazenda</h2>
           <div id="fazendaLista" class="lista-fazendas"></div>
           <p id="fazendaEscolhida" class="fazenda-escolhida"></p>
+          <button type="button" id="btnNovaFazenda" class="secundario">➕ Criar uma fazenda nova</button>
+          <form id="formNovaFazenda" class="form-nova-fazenda" novalidate hidden>
+            <strong>Criar uma fazenda nova</strong>
+            <p class="login-texto">Você vira o dono. Cada fazenda nova tem 60 dias grátis para testar tudo.</p>
+            <label class="campo">
+              <span>Nome da fazenda</span>
+              <input name="nome" type="text" maxlength="80" autocomplete="off" required>
+            </label>
+            <label class="campo">
+              <span>Município (opcional)</span>
+              <input name="municipio" type="text" maxlength="80" autocomplete="off">
+            </label>
+            <label class="campo">
+              <span>UF</span>
+              <select name="uf"><option value="">—</option><option>AC</option><option>AL</option><option>AP</option><option>AM</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option selected>GO</option><option>MA</option><option>MT</option><option>MS</option><option>MG</option><option>PA</option><option>PB</option><option>PR</option><option>PE</option><option>PI</option><option>RJ</option><option>RN</option><option>RS</option><option>RO</option><option>RR</option><option>SC</option><option>SP</option><option>SE</option><option>TO</option></select>
+            </label>
+            <button type="submit" class="primario">Criar a fazenda</button>
+            <button type="button" id="btnNovaFazendaCancelar" class="link">Cancelar</button>
+          </form>
           <div id="fazendaUso" class="aviso" hidden></div>
           <p id="fazendaAtualizado" class="login-texto"></p>
           <div id="fazendaLocal" class="fazenda-local" hidden>

@@ -234,18 +234,7 @@ export function iniciarLogin(aoEntrar) {
     });
   }
 
-  // Botão de olho: mostra ou esconde a senha do campo ao lado.
-  for (const botao of document.querySelectorAll("#tela-login .ver-senha")) {
-    botao.addEventListener("click", (e) => {
-      e.preventDefault();
-      const campo = botao.parentElement.querySelector("input");
-      const mostrar = campo.type === "password";
-      campo.type = mostrar ? "text" : "password";
-      botao.setAttribute("aria-pressed", String(mostrar));
-      botao.setAttribute("aria-label", mostrar ? "Esconder senha" : "Mostrar senha");
-      campo.focus();
-    });
-  }
+  // Botão de olho: js/ui/versenha.js (vale para todos os campos de senha do app).
 
   $("btnPrimeiroAcesso").addEventListener("click", () => {
     // Aproveita o celular já digitado no login.

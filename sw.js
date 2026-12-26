@@ -1,6 +1,6 @@
 // Cache dos arquivos do app para uso offline no campo.
 // Ao alterar qualquer arquivo listado, incremente o NUMERO.
-const NUMERO = 53;
+const NUMERO = 54;
 // O mesmo arquivo roda nos dois endereços (/ateg-cal/ e /assist-cal/). Os caches são do domínio,
 // divididos pelos dois: cada endereço usa o próprio prefixo e só apaga os próprios caches.
 const PREFIXO = self.location.pathname.startsWith("/ateg-cal/") ? "ateg-cal" : "assist-cal";
@@ -15,6 +15,7 @@ const ARQUIVOS = [
   "js/uso.js",
   "js/ranking.js",
   "js/ui/login.js",
+  "js/ui/versenha.js",
   "js/ui/comum.js",
   "js/ui/rebanho.js",
   "js/ui/previsao.js",

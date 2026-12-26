@@ -98,6 +98,11 @@ function fraseDoErro(status, d) {
   if (/not authorized/i.test(bruto))
     return "O Supabase ainda não pode mandar e-mail para este endereço (falta configurar o envio de e-mails).";
   if (/rate limit|security purposes/i.test(bruto)) return "Muitos pedidos seguidos. Espere alguns minutos e tente de novo.";
+  if (/user already registered|already been registered/i.test(bruto)) return "Este e-mail já tem conta. Use Entrar ou \"Esqueci a senha\".";
+  if (/database error saving new user/i.test(bruto))
+    return "Não consegui criar a conta (celular não conferido ou já com conta). Saia da calculadora, entre de novo e tente outra vez; se continuar, fale com o administrador.";
+  if (/signups? not allowed|signup is disabled/i.test(bruto)) return "O cadastro está fechado no momento. Fale com o administrador.";
+  if (/unable to validate email|invalid format|email address .* is invalid/i.test(bruto)) return "Confira o e-mail: parece que está errado.";
   if (/email not confirmed/i.test(bruto)) return "E-mail ainda não confirmado. Veja a mensagem que chegou no seu e-mail.";
   if (status === 401 || /jwt expired/i.test(bruto)) return "Seu acesso venceu. Entre de novo.";
   if (status === 429) return "Muitas tentativas. Espere um pouco e tente de novo.";
@@ -132,6 +137,34 @@ async function tokenValido() {
   }
 }
 
+// ---------- Criar conta ----------
+
+// Cadastro novo: o Supabase manda um e-mail de confirmação com um link que volta para este app.
+// nome e celular vão nos dados do usuário: o banco cria o perfil com eles (script 06).
+// Devolve { confirmar: true } (falta clicar no link) ou { entrou: true } (confirmação desligada).
+// Com a confirmação ligada, e-mail que já tem conta também recebe { confirmar: true }: o Supabase
+// não conta a ninguém quais e-mails existem.
+// comprovante = o do login da calculadora: o banco confere com o Apps Script que o celular é
+// mesmo desta pessoa (script 112) e apaga o comprovante logo depois.
+export async function criarConta(email, senha, nome, celular, comprovante) {
+  // antes: confere o celular (frase certa; o banco confere de novo ao criar o login)
+  const c = await pedir("/rest/v1/rpc/conferir_cadastro", {
+    metodo: "POST",
+    corpo: { p_celular: celular, p_comprovante: comprovante || "" },
+  });
+  if (!c?.ok) throw new ErroFazenda(c?.texto || "Não consegui conferir o seu celular.");
+  const volta = `${location.origin}${location.pathname}`;
+  const r = await pedir(`/auth/v1/signup?redirect_to=${encodeURIComponent(volta)}`, {
+    metodo: "POST",
+    corpo: { email: email.trim().toLowerCase(), password: senha, data: { nome, celular, comprovante } },
+  });
+  if (r?.access_token) {
+    guardar(r);
+    return { entrou: true };
+  }
+  return { confirmar: true };
+}
+
 // ---------- Senha ----------
 
 // Quem já entrou troca a senha.
@@ -151,8 +184,9 @@ export async function pedirLinkSenha(email) {
 }
 
 // O link do e-mail volta com o acesso no endereço: #access_token=...&refresh_token=...&type=recovery
-// (ou #error=...&error_code=otp_expired se o link venceu). Devolve null se não é a volta do link,
-// { ok: true } se entrou (falta criar a senha nova) ou { erro: "frase" }.
+// (senha nova) ou type=signup (confirmou o cadastro); ou #error=...&error_code=otp_expired se o link
+// venceu. Devolve null se não é a volta do link, { ok: true, tipo: "recovery" | "signup" } se entrou
+// ou { erro: "frase" }.
 export async function voltaDoLink() {
   const hash = location.hash.replace(/^#/, "");
   if (!/(^|&)(access_token|error)=/.test(hash)) return null;
@@ -161,11 +195,12 @@ export async function voltaDoLink() {
   if (p.get("error")) {
     return {
       erro: p.get("error_code") === "otp_expired"
-        ? "O link venceu ou já foi usado. Peça outro em \"Esqueci a senha\"."
-        : "Não consegui usar o link. Peça outro em \"Esqueci a senha\".",
+        ? "O link venceu ou já foi usado. Se for da confirmação do cadastro, tente Entrar; se não der, use \"Esqueci a senha\"."
+        : "Não consegui usar o link. Tente Entrar ou use \"Esqueci a senha\".",
     };
   }
-  if (p.get("type") !== "recovery") return null;
+  const tipo = p.get("type");
+  if (tipo !== "recovery" && tipo !== "signup") return null;
   const token = p.get("access_token");
   const usuario = await pedir("/auth/v1/user", { token });
   guardar({
@@ -175,7 +210,7 @@ export async function voltaDoLink() {
     expires_in: Number(p.get("expires_in")) || 3600,
     user: usuario,
   });
-  return { ok: true };
+  return { ok: true, tipo };
 }
 
 export async function sair() {

@@ -1,8 +1,8 @@
 // Minha Fazenda (etapa A): login pelo Supabase, nome da pessoa e escolha da fazenda.
 // A lista de fazendas e a escolhida ficam guardadas no aparelho (abre sem internet).
-import { $, escapar } from "./comum.js";
+import { $, escapar, avisoPerto, limparAvisos } from "./comum.js";
 import { umDeCadaVez } from "../fazenda/trava.js";
-import { entrar, sair, sessao, consultar, chamar, trocarSenha, pedirLinkSenha, voltaDoLink, ErroFazenda } from "../fazenda/api.js";
+import { entrar, sair, sessao, consultar, chamar, trocarSenha, pedirLinkSenha, voltaDoLink, criarConta, ErroFazenda } from "../fazenda/api.js";
 import { TERMOS_FAZENDA_VERSAO } from "../config.js";
 import { ler, apagarTudo, lerFila } from "../fazenda/local.js";
 import { lancar, sincronizar, descartar, jaViNovidades, definirBloqueio } from "../fazenda/sincronizar.js";
@@ -153,7 +153,10 @@ function mostrarFazendas(perfil) {
     return;
   }
   if (!lista.length) {
-    caixa.innerHTML = `<p class="aviso atencao">Você não tem acesso a nenhuma fazenda (ou a assinatura venceu).</p>`;
+    caixa.innerHTML = `<p class="aviso atencao">Você ainda não tem nenhuma fazenda. Crie a sua no botão abaixo
+      (60 dias grátis) ou peça ao dono de uma fazenda para incluir você.</p>`;
+    $("fazendaEscolhida").textContent = "";
+    if ($("formNovaFazenda").hidden) mostrarNovaFazenda(true); // 1ª vez: o formulário já aberto
     return;
   }
   caixa.innerHTML = lista
@@ -321,6 +324,39 @@ $("fazendaLista").addEventListener("change", (e) => {
 });
 
 $("btnFazendaSair").addEventListener("click", () => sairDoModulo());
+
+// ---------- Criar uma fazenda nova (script 113: criar_fazenda; precisa de internet) ----------
+const formNovaFazenda = $("formNovaFazenda");
+function mostrarNovaFazenda(sim) {
+  const formNovaFazenda = $("formNovaFazenda"); // (a lista pode chamar antes desta parte carregar)
+  formNovaFazenda.hidden = !sim;
+  $("btnNovaFazenda").hidden = sim;
+  limparAvisos(formNovaFazenda);
+  if (sim) formNovaFazenda.reset();
+}
+$("btnNovaFazenda").addEventListener("click", () => {
+  mostrarNovaFazenda(true);
+  formNovaFazenda.elements.nome.focus();
+});
+$("btnNovaFazendaCancelar").addEventListener("click", () => mostrarNovaFazenda(false));
+formNovaFazenda.addEventListener("submit", umDeCadaVez(async (e) => {
+  e.preventDefault();
+  const f = formNovaFazenda.elements;
+  const botao = formNovaFazenda.querySelector('button[type="submit"]');
+  limparAvisos(formNovaFazenda);
+  const nome = f.nome.value.trim().replace(/\s+/g, " ");
+  if (nome.length < 3) return avisoPerto(f.nome, "Escreva o nome da fazenda (3 letras ou mais).", { area: formNovaFazenda });
+  if (!navigator.onLine) return avisoPerto(botao, "📴 Sem internet: criar fazenda precisa de internet.", { area: formNovaFazenda });
+  try {
+    const r = await chamar("criar_fazenda", { p_nome: nome, p_municipio: f.municipio.value, p_uf: f.uf.value });
+    guardar(CHAVE_ESCOLHIDA, r.id); // a fazenda nova já fica escolhida
+    mostrarNovaFazenda(false);
+    await atualizarPerfil();
+    $("fazendaEscolhida").textContent = `🏠 ${r.nome} criada! Você é o dono e tem 60 dias grátis.`;
+  } catch (erro) {
+    avisoPerto(botao, erro.semInternet ? "📴 Sem internet: tente de novo quando voltar." : erro.message, { area: formNovaFazenda });
+  }
+}));
 
 // Sair da calculadora sai também do Minha Fazenda (a mesma pessoa nos dois). false = desistiu.
 export async function sairDoMinhaFazenda() {
@@ -2558,6 +2594,7 @@ formSenha.addEventListener("submit", async (e) => {
 
 // Esqueci a senha (na tela de entrar)
 function mostrarEsqueci(sim) {
+  formCriar.hidden = true;
   formEntrar.hidden = sim;
   formEsqueci.hidden = !sim;
   $("erroFazendaEsqueci").hidden = true;
@@ -2566,6 +2603,56 @@ function mostrarEsqueci(sim) {
 }
 $("btnFazendaEsqueci").addEventListener("click", () => mostrarEsqueci(true));
 $("btnFazendaVoltarEntrar").addEventListener("click", () => mostrarEsqueci(false));
+
+// ---------- Criar conta (cadastro aberto desde 26/12/2026) ----------
+// Nome e celular vêm do login da calculadora (já conferidos pela senha dela) e não se mudam aqui:
+// o Minha Fazenda exige que as duas contas sejam da mesma pessoa (conferirIdentidade).
+const formCriar = $("formFazendaCriar");
+function mostrarCriar(sim) {
+  formEntrar.hidden = sim;
+  formEsqueci.hidden = true;
+  formCriar.hidden = !sim;
+  if (!sim) return;
+  limparAvisos(formCriar);
+  $("okFazendaCriar").hidden = true;
+  const calc = loginAtivo() ? sessaoAtual() : null;
+  $("fazendaCriarSemCalc").hidden = !!calc;
+  $("fazendaCriarCampos").hidden = !calc;
+  if (!calc) return;
+  $("fazendaCriarNome").textContent = calc.nome || "(sem nome)";
+  $("fazendaCriarCelular").textContent = calc.celular || "";
+  if (!formCriar.elements.email.value) formCriar.elements.email.value = formEntrar.elements.email.value;
+}
+$("btnFazendaCriar").addEventListener("click", () => mostrarCriar(true));
+$("btnCriarVoltarEntrar").addEventListener("click", () => mostrarCriar(false));
+$("btnCriarEntrarCalc").addEventListener("click", () => {
+  marcarLink(null);
+  location.hash = "#/"; // o app mostra o login da calculadora
+});
+formCriar.addEventListener("input", () => limparAvisos(formCriar));
+formCriar.addEventListener("submit", umDeCadaVez(async (e) => {
+  e.preventDefault();
+  const f = formCriar.elements;
+  const aviso = (texto, el) => avisoPerto(el, texto, { area: formCriar });
+  const calc = loginAtivo() ? sessaoAtual() : null;
+  if (!calc) return mostrarCriar(true);
+  const email = f.email.value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return aviso("Digite um e-mail válido (ex.: nome@gmail.com).", f.email);
+  if (f.senha.value.length < MIN_SENHA) return aviso(`A senha precisa ter pelo menos ${MIN_SENHA} caracteres.`, f.senha);
+  if (f.senha.value !== f.senha2.value) return aviso("As duas senhas estão diferentes.", f.senha2);
+  const botao = formCriar.querySelector("button[type=submit]");
+  try {
+    const r = await criarConta(email, f.senha.value, calc.nome || "", calc.celular || "", calc.comprovante || "");
+    f.senha.value = "";
+    f.senha2.value = "";
+    if (r.entrou) return mostrar();
+    $("fazendaCriarCampos").hidden = true;
+    $("okFazendaCriar").textContent = `📧 Pronto! Mandei um link para ${email}. Abra o e-mail NESTE aparelho e toque no link para entrar (veja também o spam). Sem o link, a conta não funciona.`;
+    $("okFazendaCriar").hidden = false;
+  } catch (falha) {
+    aviso(falha.message, botao);
+  }
+}));
 
 formEsqueci.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -2603,9 +2690,14 @@ async function conferirLink() {
     r = { erro: falha.message };
   }
   if (!r) return;
-  marcarLink(r.ok ? "senha" : "erro"); // antes de trocar o endereço: o app deixa abrir sem a calculadora
+  marcarLink(r.ok ? (r.tipo === "signup" ? null : "senha") : "erro"); // antes de trocar o endereço: o app deixa abrir sem a calculadora
   location.hash = "#/fazenda";
   setTimeout(() => {
+    if (r.ok && r.tipo === "signup") {
+      marcarLink(null); // conta nova: entra normal (termos, conferência do celular, criar fazenda)
+      mostrar();
+      return;
+    }
     mostrar();
     if (r.ok) abrirSenha("Crie a sua senha nova");
     else {
