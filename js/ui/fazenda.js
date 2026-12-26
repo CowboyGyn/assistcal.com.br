@@ -7,7 +7,7 @@ import { TERMOS_FAZENDA_VERSAO } from "../config.js";
 import { ler, apagarTudo, lerFila } from "../fazenda/local.js";
 import { lancar, sincronizar, descartar, jaViNovidades, definirBloqueio } from "../fazenda/sincronizar.js";
 import { avisoDoUso, linksContato } from "../fazenda/uso.js";
-import { GERAL, baixarInventario, baixarCadastros, baixarRecados, baixarDespesas, baixarGerencial, baixarFluxo, baixarConciliacao, baixarFinanceiro } from "../fazenda/carga.js";
+import { GERAL, baixarInventario, baixarCadastros, baixarRecados, baixarDespesas, baixarGerencial, baixarFluxo, baixarConciliacao, baixarFinanceiro, baixarBens, baixarFamilia, baixarPlanejamento } from "../fazenda/carga.js";
 import { calcularDre, mesesDoDre } from "../fazenda/dre.js";
 import { montarParcelas } from "../fazenda/parcelas.js";
 import { pegarLocal, gpsLigado, ligarGps } from "../fazenda/gps.js";
@@ -25,6 +25,12 @@ import { ligarAnaliseFinanceira, desenharAnaliseFinanceira, esconderAnaliseFinan
 import { ligarAnalisePastos, desenharAnalisePastos, esconderAnalisePastos } from "./pastosanalise.js";
 import { ligarCentros, desenharCentros } from "./centros.js";
 import { ligarContas, desenharContas } from "./contas.js";
+import { ligarBens, desenharBens } from "./bens.js";
+import { ligarFamilia, desenharFamilia } from "./familia.js";
+import { ligarPlanejar, desenharPlanejar } from "./planejar.js";
+import { ligarPlanoExec, desenharPlanoExec } from "./planoexec.js";
+import { ligarLeiteDiario, desenharLeiteDiario } from "./leitediario.js";
+import { ligarTaxas, htmlCustoTotal } from "./custototal.js";
 import { ligarConciliacao, desenharConciliacao } from "./conciliacao.js";
 import { ligarPagamentos, desenharPagamentos } from "./pagamentos.js";
 import { ligarAnimalNovo, preencherAnimalNovo } from "./animalnovo.js";
@@ -348,6 +354,7 @@ const numBr = (v, casas = 1) => (v == null ? "-" : Number(v).toLocaleString("pt-
 const rotulo = (a) => [...new Set([a.brinco, a.nome].filter(Boolean))].join(" - ") || `nº ${a.animal_id}`;
 
 let fazendaDoRebanho = null; // para não desenhar a fazenda errada se a pessoa trocar no meio
+let podeRebanhoAgora = false; // 🥛 leite do dia: quem lança no rebanho (cópia dos cadastros)
 let baixando = null; // fazenda que está sendo baixada agora (não baixa a mesma duas vezes ao mesmo tempo)
 
 async function carregarRebanho(fazenda) {
@@ -451,12 +458,13 @@ function desenharUso(fazenda, cadastros) {
 
 async function desenharTudo(fazenda) {
   const lerCopia = (f, assunto) => ler(f, assunto).catch(() => undefined);
-  let [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos, fluxo, recados, pastos, inventario, dietas, documentos, colar, conciliacao, financeiro] = await Promise.all([
+  let [rebanho, despesas, plano, cadastros, gerencial, novidades, historico, manejo, gastos, fluxo, recados, pastos, inventario, dietas, documentos, colar, conciliacao, financeiro, bens, familia, planejamento, leiteDiario] = await Promise.all([
     lerCopia(fazenda, "rebanho"), lerCopia(fazenda, "despesas"), lerCopia(GERAL, "plano"), lerCopia(fazenda, "cadastros"),
     lerCopia(fazenda, "gerencial"), lerCopia(fazenda, "novidades"), lerCopia(fazenda, "historico"), lerCopia(fazenda, "manejo"),
     lerCopia(fazenda, "gastos"), lerCopia(fazenda, "fluxo"), lerCopia(fazenda, "recados"), lerCopia(fazenda, "pastos"),
     lerCopia(fazenda, "inventario"), lerCopia(fazenda, "dietas"), lerCopia(fazenda, "documentos"), lerCopia(fazenda, "colar"),
-    lerCopia(fazenda, "conciliacao"), lerCopia(fazenda, "financeiro"),
+    lerCopia(fazenda, "conciliacao"), lerCopia(fazenda, "financeiro"), lerCopia(fazenda, "bens"), lerCopia(fazenda, "familia"),
+    lerCopia(fazenda, "planejamento"), lerCopia(fazenda, "leite_diario"),
   ]);
   if (fazendaDoRebanho !== fazenda) return; // trocou de fazenda no meio
   // centros de custo DESTA fazenda (script 85): ativos nas listas de escolha, todos para mostrar o nome
@@ -500,6 +508,12 @@ async function desenharTudo(fazenda) {
   desenharFluxo(fluxo);
   desenharCentros(cadastros);
   desenharContas(cadastros, gerencial);
+  desenharBens(bens, plano);
+  desenharFamilia(familia, plano);
+  desenharPlanejar(planejamento, leiteDiario);
+  desenharPlanoExec(planejamento);
+  podeRebanhoAgora = Boolean(cadastros?.valor?.podeRebanho);
+  await desenharLeiteDiario(leiteDiario);
   desenharConciliacao(conciliacao, plano, financeiro);
   desenharPagamentos(financeiro);
 }
@@ -989,7 +1003,7 @@ function desenharDre() {
       d.pctAlimentacao != null ? `Alimentação no COE: ${Math.round(d.pctAlimentacao)}%` : "",
       d.pctMargem != null ? `Margem bruta sobre a receita: ${d.pctMargem.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%` : "",
     ].filter(Boolean).join(" · ")}</p>
-    <p class="login-texto">⚠️ COT ainda não calculado (falta depreciação e pró-labore).</p>`;
+    ${htmlCustoTotal(d, copiaGerencial.valor.custos, mes, valorBr, litroBr)}`;
 }
 
 $("gerencialMes").addEventListener("change", desenharDre);
@@ -1926,6 +1940,65 @@ ligarContas({
     const fazenda = fazendaDoRebanho;
     await Promise.allSettled([baixarCadastros(fazenda), baixarDespesas(fazenda), baixarGerencial(fazenda),
       baixarFinanceiro(fazenda), baixarConciliacao(fazenda)]);
+    await desenharTudo(fazenda);
+  },
+});
+
+// inventário de recursos (script 105): direto no banco; mudou = baixa de novo e desenha
+ligarBens({
+  fazenda: () => fazendaDoRebanho,
+  quando,
+  depoisDeMudar: async () => {
+    const fazenda = fazendaDoRebanho;
+    await baixarBens(fazenda).catch(() => {});
+    await desenharTudo(fazenda);
+  },
+});
+
+// mão de obra da família (script 106): direto no banco; mudou = baixa de novo e desenha
+ligarFamilia({
+  fazenda: () => fazendaDoRebanho,
+  quando,
+  depoisDeMudar: async () => {
+    const fazenda = fazendaDoRebanho;
+    await baixarFamilia(fazenda).catch(() => {});
+    await desenharTudo(fazenda);
+  },
+});
+
+// 🥛 leite do dia por destino (script 111): pela fila
+ligarLeiteDiario({
+  fazenda: () => fazendaDoRebanho,
+  hoje: () => hojeIso(),
+  podeLancar: () => podeRebanhoAgora,
+  depoisDeLancar: async () => {
+    await desenharFila();
+    if (navigator.onLine) await atualizarRebanho(fazendaDoRebanho);
+    else await desenharTudo(fazendaDoRebanho);
+  },
+});
+
+// 📅 planejamento anual (scripts 108 a 110): por enquanto só no aparelho (rascunho)
+ligarPlanejar({
+  fazenda: () => fazendaDoRebanho,
+  quando,
+  // salvou, aprovou ou descartou o plano: baixa o planejamento de novo
+  depoisDeMudar: async () => {
+    const fazenda = fazendaDoRebanho;
+    await baixarPlanejamento(fazenda).catch(() => {});
+    await desenharTudo(fazenda);
+  },
+});
+
+// 📊 planejado × executado: só leitura, da mesma cópia do planejamento
+ligarPlanoExec({ fazenda: () => fazendaDoRebanho, quando });
+
+// taxas de juros do CT (script 107): mudou = baixa o gerencial de novo
+ligarTaxas({
+  fazenda: () => fazendaDoRebanho,
+  depoisDeMudar: async () => {
+    const fazenda = fazendaDoRebanho;
+    await baixarGerencial(fazenda).catch(() => {});
     await desenharTudo(fazenda);
   },
 });

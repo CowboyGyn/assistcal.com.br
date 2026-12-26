@@ -5,7 +5,7 @@
 import { $, escapar } from "./comum.js";
 import { ultimosMeses } from "../fazenda/reproanalise.js";
 import { pesagensDoHistorico, ultimoPeso, idadeMeses, porCategoria, nascimentosPorMes, curvaRecria, gmdPorCategoria, abaixoDaMeta, numerosRecria,
-  CRESCENDO, META_COBERTURA, MESES_META } from "../fazenda/recriaanalise.js";
+  CRESCENDO, META_COBERTURA, MESES_META, MESES_1PARTO, META_PARTO, foraDoPadrao } from "../fazenda/recriaanalise.js";
 import { graficoColunas, graficoPontos } from "./graficos.js";
 
 let ctx = null;
@@ -145,14 +145,19 @@ function desenhar() {
   graficoPontos($("graficoRecriaCurva"), {
     rotulo: "Peso das fêmeas da recria em % do peso adulto, pela idade",
     nomeX: "idade (meses)",
-    maxX: Math.max(24, ...curva.map((c) => c.idade)),
+    maxX: Math.max(MESES_1PARTO + 2, ...curva.map((c) => c.idade)),
     fmtX: (v) => String(v),
     fmtY: (v) => `${ctx.numBr(v, 0)}%`,
     topoMinimo: 100,
-    linhaY: { y: META_COBERTURA, texto: `meta para cobrir: ${META_COBERTURA}% aos ${MESES_META} meses` },
+    linhasY: [{ y: META_COBERTURA, texto: `meta para cobrir: ${META_COBERTURA}%` }, { y: META_PARTO, texto: `meta no parto: ${META_PARTO}%` }],
+    linhasX: [{ x: MESES_META, texto: `cobrir: ${MESES_META} m` }, { x: MESES_1PARTO, texto: `1º parto: ${MESES_1PARTO} m` }],
     aoClicar: (q) => escolher({ tipo: "animal", a: q.a }),
-    pontos: curva.map((c) => ({ x: c.idade, y: c.pct, a: c.a, destaque: selecao?.tipo === "animal" && selecao.a === c.a,
-      dica: [`${ctx.numBr(c.pct, 0)}% do adulto`, nome(c.a), `${ctx.numBr(c.kg, 0)} kg · ${c.aproximada ? "≈ " : ""}${ctx.numBr(c.idade)} meses · ${ctx.dataBr(c.d)}`, "clique para filtrar este animal"] })),
+    pontos: curva.map((c) => {
+      const fora = foraDoPadrao(c.idade, c.pct);
+      return { x: c.idade, y: c.pct, a: c.a, fora: Boolean(fora), destaque: selecao?.tipo === "animal" && selecao.a === c.a,
+        dica: [`${ctx.numBr(c.pct, 0)}% do adulto`, nome(c.a), `${ctx.numBr(c.kg, 0)} kg · ${c.aproximada ? "≈ " : ""}${ctx.numBr(c.idade)} meses · ${ctx.dataBr(c.d)}`,
+          ...(fora ? [`⚠️ ${fora}`] : []), "clique para filtrar este animal"] };
+    }),
   });
 
   // D. GMD médio por categoria (pesagens dos últimos 90 dias)

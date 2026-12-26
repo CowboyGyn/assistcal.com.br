@@ -9,6 +9,16 @@ export const RECRIA = ["bezerra_aleitamento", "bezerra_desmamada", "novilha_recr
 export const CRESCENDO = [...RECRIA, "bezerro_aleitamento", "bezerro_desmamado"];
 export const META_COBERTURA = 55; // % do peso adulto para cobrir (pct_meta_cobertura do banco)
 export const MESES_META = 14; // a partir de quantos meses a novilha já devia estar na meta (meses_alerta_liberacao)
+export const MESES_1PARTO = 24; // idade ideal ao 1º parto (meses_alerta_novilha: com 24 meses sem parir = alerta)
+export const META_PARTO = 85; // % do peso adulto no parto (pct_meta_preparto do banco)
+
+// pesagem de uma fêmea que AINDA NÃO PARIU fora do padrão: atrasada para cobrir ou para parir.
+// Devolve o motivo (texto) ou null.
+export function foraDoPadrao(idade, pct) {
+  if (idade >= MESES_1PARTO) return `${Math.floor(idade)} meses e ainda não pariu (ideal: 1º parto aos ${MESES_1PARTO} meses)`;
+  if (idade >= MESES_META && pct < META_COBERTURA) return `abaixo de ${META_COBERTURA}% do adulto com ${MESES_META} meses ou mais (atrasada para cobrir)`;
+  return null;
+}
 
 const numero = (s) => (s == null ? null : Number(s.replace(",", ".")));
 

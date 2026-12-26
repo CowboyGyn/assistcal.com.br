@@ -6,8 +6,8 @@ import { $ } from "./comum.js";
 const CHAVE = "minha-fazenda:abertos";
 const PADRAO = ["fazendaSync"];
 const CARTAO = "#fazendaPainel > .cartao[id]";
-// avisos que ficam sempre abertos (decisão do Weder, 24/12/2026): não se recolhem
-const SEMPRE_ABERTOS = new Set(["fazendaSync", "fazendaVoz", "fazendaDocumento", "fazendaDespesas"]);
+// avisos que ficam sempre abertos (decisão do Weder, 24/12/2026; ❓ Consultas em 26/12/2026): não se recolhem
+const SEMPRE_ABERTOS = new Set(["fazendaSync", "fazendaVoz", "fazendaDocumento", "fazendaDespesas", "fazendaConsultas"]);
 let abertos = new Set(PADRAO);
 
 function lerAbertos() {
@@ -74,7 +74,7 @@ export function ligarRecolher() {
     titulo.tabIndex = 0;
     aplicar(cartao, abertos.has(cartao.id));
     const trocar = () => {
-      if (cartao.parentElement?.classList.contains("pc")) return; // no computador não recolhe
+      // desde 26/12/2026 também recolhe no computador (pedido do Weder: mais fácil de entender cada aba)
       marcar(cartao, cartao.classList.contains("recolhido"));
       guardar();
     };

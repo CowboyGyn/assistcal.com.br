@@ -379,6 +379,9 @@ a.modulo:active { transform: scale(0.985); background: var(--verde-claro); }
 form { display: grid; gap: 14px; }
 .cartao {
   display: grid;
+  /* uma coluna que nunca passa da largura do cartão: tabela larga rola DENTRO dele (no celular,
+     a coluna automática crescia do tamanho da tabela e o cartão saía da tela) */
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 14px;
   border: 1px solid var(--borda);
@@ -737,7 +740,7 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 .lista-fazendas { display: grid; gap: 8px; }
 .opcao-fazenda { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--borda);
   border-radius: 10px; background: var(--superficie); }
-.opcao-fazenda input { width: 20px; height: 20px; accent-color: var(--verde); }
+.opcao-fazenda input { width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; flex: none; border-radius: 50%; accent-color: var(--verde); }
 .fazenda-escolhida { margin: 12px 0 4px; font-weight: 600; }
 .senha-nova { margin: 12px 0; }
 #fazendaPainel .link { display: block; margin: 12px auto; }
@@ -758,6 +761,7 @@ td .ponto { display: inline-block; width: 8px; height: 8px; margin-right: 6px; b
 .graf-ponto { fill: var(--serie-1); stroke: var(--superficie); stroke-width: 2; }
 .graf-meta { stroke: var(--texto-suave); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .graf-ponto.ativa { stroke: var(--texto); }
+.graf-ponto.fora { fill: var(--alerta); stroke: var(--texto); }
 .graf-coluna { fill: var(--serie-1); }
 .graf-coluna.ativa { opacity: 0.75; }
 .graf-mira { stroke: var(--texto-suave); stroke-width: 1; }
@@ -818,7 +822,8 @@ main:has(#fazendaPainel.pc.tela-cheia:not([hidden])) { max-width: none; }
   overflow: auto; padding: 12px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--fundo); }
 .ficha-lado .ficha { margin-top: 4px; }
 .ficha-titulo { font-size: 1.1rem; }
-.tabela-rolagem { max-height: calc(100vh - var(--topo-alto) - 90px); overflow: auto; border: 1px solid var(--borda); border-radius: 10px; }
+.cartao > *, .analise-tabelas > *, .analise-grade > * { min-width: 0; }
+.tabela-rolagem { max-width: 100%; max-height: calc(100vh - var(--topo-alto) - 90px); overflow: auto; border: 1px solid var(--borda); border-radius: 10px; }
 .rebanho-tabela { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 .rebanho-tabela th { position: sticky; top: 0; background: var(--superficie); z-index: 1; text-align: left; padding: 0; }
 .rebanho-tabela th.num, .rebanho-tabela td.num { text-align: right; white-space: nowrap; }
@@ -862,6 +867,26 @@ main:has(#fazendaPainel.pc.tela-cheia:not([hidden])) { max-width: none; }
 .tabela-dre td.num { text-align: right; white-space: nowrap; }
 .tabela-dre tr.total td { font-weight: 700; border-top: 2px solid var(--borda); }
 .tabela-dre tr.sub td:first-child { padding-left: 14px; color: var(--texto-suave); }
+/* 📅 Planejar o ano: campos pequenos dentro das tabelas; vazio que falta em vermelho */
+.planejar-premissas input, .planejar-leite input { width: 84px; min-height: 34px; padding: 4px 6px; text-align: right; }
+.planejar-premissas input.falta, .planejar-leite input.falta, #planejarVolumoso input.falta, #planejarVolumoso select.falta { border-color: var(--erro, #c0392b); }
+.planejar-leite td { padding: 4px 6px; }
+.planejar-vol { border: 1px solid var(--borda, #ccc); border-radius: 10px; padding: 10px; margin: 10px 0; }
+.planejar-vol-topo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.planejar-vol-topo b { font-size: 1.05rem; }
+.planejar-meses { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin: 6px 0; font-size: .92rem; }
+.planejar-meses label { display: inline-flex; gap: 3px; align-items: center; }
+.tabela-dre td.negativo { color: var(--erro, #c0392b); font-weight: 600; }
+.planejar-linhas input { width: 78px; min-height: 32px; padding: 3px 5px; text-align: right; font-size: .9rem; }
+.planejar-linhas input.falta { border-color: var(--erro); }
+input.falta, select.falta, textarea.falta { border-color: var(--erro); }
+/* aviso dentro de tabela (linha logo abaixo do campo): fica à vista mesmo com a tabela rolada para o lado */
+tr.aviso-campo > td { padding: 2px 0 8px; }
+tr.aviso-campo p { position: sticky; left: 0; max-width: min(100%, 85vw); margin: 0; white-space: normal; }
+.planejar-linhas td { padding: 3px 4px; }
+.planejar-linhas .planejar-nome { min-width: 220px; }
+.planejar-linhas .san-botoes { gap: 10px; flex-wrap: wrap; font-size: .85rem; }
+.planejar-linhas tr.titulo-grupo td { background: var(--verde-claro); }
 .negativo { color: var(--erro); }
 
 /* Minha Fazenda: revisar e aprovar despesa */
@@ -1012,6 +1037,10 @@ main:has(#fazendaPainel.pc.tela-cheia:not([hidden])) { max-width: none; }
 .relat-tabelas code { overflow-wrap: anywhere; }
 /* Minha Fazenda: 💰 Inventário */
 #fazendaInventario { grid-template-columns: minmax(0, 1fr); }
+/* planejamento: tabela larga rola DENTRO do cartão (sem isso ela alargava o cartão além da tela do celular) */
+#fazendaPlanejar, #fazendaPlanoExec { grid-template-columns: minmax(0, 1fr); }
+#fazendaPlanejar > *, #fazendaPlanoExec > *, #planejarCorpo > *, #planoExecCorpo > *,
+#planejarVolumoso > *, #planejarLinhas > *, #planejarLeite > * { min-width: 0; max-width: 100%; }
 #fazendaInventario > * { min-width: 0; }
 .inv-fotos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 0.9rem; }
 #invCampos.inv-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; }
@@ -1021,7 +1050,7 @@ main:has(#fazendaPainel.pc.tela-cheia:not([hidden])) { max-width: none; }
 .cartao > .cartao-abrir { width: 100%; }
 .cartao-abrir::before { content: "▾"; display: inline-block; width: 1em; opacity: .7; }
 .cartao.recolhido .cartao-abrir::before { content: "▸"; }
-#fazendaPainel:not(.pc) .cartao.recolhido > :not(:first-child) { display: none !important; }
+.cartao.recolhido > :not(:first-child) { display: none !important; }
 .recolher-todos { display: flex; justify-content: flex-end; gap: 1rem; margin: .25rem 0 .5rem; }
 
 /* Minha Fazenda no celular (js/ui/computador.js): menu de botões grandes; cada um abre uma seção */
@@ -1050,8 +1079,6 @@ main:has(#tela-fazenda:not([hidden]) #fazendaPainel.pc:not([hidden])) { max-widt
 #fazendaPainel.pc > .fora-da-aba { display: none !important; }
 #fazendaPainel.pc > .cartao + .cartao { margin-top: 0; }
 #fazendaPainel.pc .recolher-todos { display: none; }
-#fazendaPainel.pc .cartao-abrir { cursor: default; }
-#fazendaPainel.pc .cartao-abrir::before { display: none; }
 .aba-fichario { text-align: left; font: inherit; font-size: 1.08rem; cursor: pointer; color: var(--texto-suave);
   background: var(--superficie); border: 1px solid var(--borda); border-right: none; border-left: 4px solid var(--borda);
   border-radius: 10px 0 0 10px; padding: 10px 12px; margin-right: -1px; }
@@ -1106,6 +1133,8 @@ main:has(#tela-fazenda:not([hidden]) #fazendaPainel.pc:not([hidden])) { max-widt
   #btnNovoAlimento, #formAlimento, #formPrecoAlimento, #btnNovaDieta, #formDieta,
   #btnTransferir, #formTransferir, #btnNovoCentro, #formCentro, #btnNovaConta, #formConta,
   #btnInvValores, #btnInvFoto, #formInvValores,
+  #btnNovoBem, #formBem, #formBemSaida,
+  #btnNovaPessoaFamilia, #formFamilia, #formFamiliaFim, #formTaxa, #formLeiteDia, #formLeiteDiaAnular,
   /* botões desenhados nas listas */
   [data-revisar], [data-rejeitar], [data-recado-lancar], [data-lancar], [data-ignorar],
   [data-piquete-corrigir], [data-piquete-inativar], [data-pastejo-entrada], [data-pastejo-saida],
@@ -1114,8 +1143,15 @@ main:has(#tela-fazenda:not([hidden]) #fazendaPainel.pc:not([hidden])) { max-widt
   [data-solo-anular], [data-solo-produto], [data-dieta-anular],
   [data-alimento-corrigir], [data-alimento-preco], [data-alimento-inativar],
   [data-centro-corrigir], [data-centro-inativar], [data-conta-corrigir], [data-conta-inativar],
+  [data-bem-corrigir], [data-bem-saida],
+  [data-familia-valor], [data-familia-corrigir], [data-familia-fim], [data-taxa], [data-leite-dia-anular],
   [data-anular], [data-conc], [data-pag]
 ) { display: none !important; }
 #fazendaUso p { margin: 0; }
 #fazendaUso p + p { margin-top: 6px; }
 #fazendaUso a { font-weight: 600; }
+/* 📊 Planejado × executado */
+.planoexec-tabela tr.escolhida, #planoExecMes tr.escolhida { background: var(--verde-claro); }
+.planoexec-tabela td .link { margin: 0; padding: 0; text-align: left; }
+#planoExecCorpo .rebanho-numeros span { display: block; }
+.lista-alertas { margin: 4px 0; padding-left: 20px; display: grid; gap: 4px; }

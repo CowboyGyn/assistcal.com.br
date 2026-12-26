@@ -14,12 +14,13 @@ const CHAVE_CHEIA = "minha-fazenda:tela-cheia";
 export const SECOES = [
   { id: "inicio", nome: "🏠 Início", cartoes: ["fazendaCabeca", "fazendaSync", "fazendaVoz", "fazendaDocumento"] },
   { id: "consultas", nome: "❓ Consultas", cartoes: ["fazendaConsultas"] },
-  { id: "leite", nome: "🥛 Leite", cartoes: ["fazendaLeiteLote", "formLeite", "fazendaLeite", "fazendaLeiteAnalise"] },
+  { id: "leite", nome: "🥛 Leite", cartoes: ["fazendaLeiteDia", "fazendaLeiteLote", "formLeite", "fazendaLeite", "fazendaLeiteAnalise"] },
   { id: "rebanho", nome: "🐄 Rebanho", cartoes: ["fazendaRebanho", "fazendaColar", "fazendaManejo", "fazendaReproAnalise", "fazendaRecriaAnalise", "formEvento", "formAnimalNovo", "formSanidade"] },
   { id: "pastos", nome: "🌱 Pastos e lotes", cartoes: ["fazendaPastos", "fazendaPastosAnalise", "fazendaSolo", "fazendaLotes"] },
   { id: "dietas", nome: "🥗 Dietas", cartoes: ["fazendaDietasUso", "fazendaDieta", "fazendaAlimentos"] },
   { id: "financeiro", nome: "💰 Financeiro",
-    cartoes: ["fazendaDespesas", "formDespesa", "fazendaGastos", "fazendaConciliacao", "fazendaPagamentos", "fazendaGerencial", "fazendaFinAnalise", "fazendaFluxo", "fazendaInventario", "fazendaCentros", "fazendaContas"] },
+    cartoes: ["fazendaDespesas", "formDespesa", "fazendaGastos", "fazendaConciliacao", "fazendaPagamentos", "fazendaGerencial", "fazendaFinAnalise", "fazendaFluxo", "fazendaInventario", "fazendaCentros", "fazendaContas", "fazendaBens", "fazendaFamilia"] },
+  { id: "planejamento", nome: "📅 Planejamento", cartoes: ["fazendaPlanejar", "fazendaPlanoExec"] },
   { id: "relatorios", nome: "📑 Relatórios", cartoes: ["fazendaRelatorios"] },
   { id: "conta", nome: "⚙️ Minha conta", cartoes: ["fazendaConta"] },
 ];

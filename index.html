@@ -1123,7 +1123,7 @@
         </div>
         <div id="fazendaVoz" class="cartao" hidden>
           <strong>🎤 Recado ou pergunta</strong>
-          <p class="login-texto">Fale ou escreva um lançamento (leite, parto, cobertura, diagnóstico, secagem, saída, despesa sem nota)
+          <p class="login-texto">Fale ou escreva um lançamento (leite de uma vaca ou o leite do dia: "tanque 850, bezerras 60, casa 5, descarte 20"; parto, cobertura, diagnóstico, secagem, saída, despesa sem nota)
             ou uma pergunta ("quanto gastei de ração este mês?", "como está a Mimosa?"). Vale sem internet: a IA entende depois;
             lançamento você confere antes de lançar, pergunta volta com a resposta.</p>
           <button type="button" id="btnGravar" class="primario">🎙️ Gravar</button>
@@ -1169,6 +1169,30 @@
           </div>
           <p id="erroDoc" class="erro" role="alert" hidden></p>
           <div id="docLista" class="rebanho-lista"></div>
+        </div>
+        <div id="fazendaLeiteDia" class="cartao" hidden>
+          <strong>🥛 Leite do dia (destino)</strong>
+          <p class="login-texto">O total do dia de cada destino: <b>vendido</b> (o que foi para o tanque), <b>bezerras</b>, <b>consumo da casa</b> e <b>descarte</b> (carência, mastite, colostro). Um lançamento por dia; funciona sem internet. O 📅 Planejamento usa estes números.</p>
+          <div id="leiteDiaMes"></div>
+          <form id="formLeiteDia" class="pastos-form" novalidate>
+            <label class="campo"><span>Data</span><input name="data" type="date"></label>
+            <label class="campo"><span>Vendido / tanque (L)</span><input name="vendido" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label class="campo"><span>Bezerras (L)</span><input name="bezerras" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label class="campo"><span>Consumo da casa (L)</span><input name="consumo" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label class="campo"><span>Descarte (L)</span><input name="descarte" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label class="campo"><span>Observação (opcional)</span><input name="observacoes" type="text" maxlength="200" autocomplete="off" placeholder="ex.: descarte da Mimosa em carência"></label>
+            <p id="leiteDiaTotal" class="login-texto"></p>
+            <button type="submit" class="primario">Lançar o leite do dia</button>
+          </form>
+          <form id="formLeiteDiaAnular" class="pastos-form" novalidate hidden>
+            <strong id="tituloLeiteDiaAnular">Anular</strong>
+            <label class="campo"><span>Motivo</span><input name="motivo" type="text" maxlength="200" autocomplete="off"></label>
+            <button type="submit" class="primario">Anular</button>
+            <button type="button" id="btnLeiteDiaAnularCancelar" class="link">Cancelar</button>
+          </form>
+          <p id="okLeiteDia" class="aviso ok" hidden></p>
+          <div id="leiteDiaLista"></div>
+          <div id="leiteDiaGraficos"></div>
         </div>
         <form id="formLeite" class="cartao" novalidate hidden>
           <strong>🥛 Lançar leite</strong>
@@ -1611,7 +1635,8 @@
           <div class="analise-grade">
             <section><h4 class="analise-titulo">Animais por categoria hoje</h4><div id="graficoRecriaCategorias"></div></section>
             <section><h4 class="analise-titulo">Nascimentos por mês (animais ativos, 12 meses)</h4><div id="graficoRecriaNascimentos"></div></section>
-            <section><h4 class="analise-titulo">Fêmeas da recria: peso em % do adulto pela idade</h4><div id="graficoRecriaCurva"></div></section>
+            <section><h4 class="analise-titulo">Fêmeas da recria: peso em % do adulto pela idade</h4><div id="graficoRecriaCurva"></div>
+              <p class="animal-cat">Linhas em pé: idade ideal para cobrir (14 meses) e para o 1º parto (24 meses). Ponto <b>amarelo</b> = fora do padrão: com 14 meses ou mais e abaixo de 55% do adulto (atrasada para cobrir), ou com 24 meses ou mais sem parir. Passe o mouse para ver o motivo.</p></section>
             <section><h4 class="analise-titulo">Ganho de peso por dia (GMD) por categoria, 90 dias</h4><div id="graficoRecriaGmd"></div></section>
           </div>
           <details class="relat-colunas">
@@ -2094,6 +2119,17 @@
             <select id="gerencialMes"></select>
           </label>
           <div id="gerencialDre"></div>
+          <form id="formTaxa" class="pastos-form" novalidate hidden>
+            <strong id="tituloTaxa">Taxa de juros</strong>
+            <label class="campo"><span>Vale a partir de</span><input name="vale_desde" type="date"></label>
+            <label class="campo"><span>Taxa (% ao ano, juro real)</span><input name="taxa" type="text" inputmode="decimal" autocomplete="off" placeholder="ex.: 7,5"></label>
+            <label class="campo"><span id="taxaTextoNome">Fonte</span><input name="texto" type="text" maxlength="120" autocomplete="off"></label>
+            <p id="taxaAjuda" class="login-texto"></p>
+            <button type="submit" class="primario">Salvar</button>
+            <button type="button" id="btnTaxaCancelar" class="link">Cancelar</button>
+          </form>
+          <p id="erroTaxa" class="erro" role="alert" hidden></p>
+          <p id="okTaxa" class="aviso ok" hidden></p>
         </div>
         <div id="fazendaFinAnalise" class="cartao" hidden>
           <strong>📈 Análise financeira</strong>
@@ -2255,6 +2291,128 @@
           <p id="erroConta" class="erro" role="alert" hidden></p>
           <p id="okConta" class="aviso ok" hidden></p>
           <button type="button" id="btnNovaConta" class="secundario">➕ Nova conta</button>
+        </div>
+        <div id="fazendaBens" class="cartao" hidden>
+          <strong>🏗️ Inventário de recursos</strong>
+          <p class="login-texto">Instalações, máquinas, equipamentos, implementos e terra. A <b>depreciação</b> de cada item entra no custo operacional total (COT) e o valor dele no capital (CT). Os animais ficam no 💰 Inventário do rebanho.</p>
+          <p id="bensSituacao" class="login-texto"></p>
+          <div id="bensResumo"></div>
+          <div id="bensLista" class="rebanho-lista"></div>
+          <form id="formBem" class="pastos-form" novalidate hidden>
+            <strong id="tituloBem">Novo item</strong>
+            <input name="id" type="hidden">
+            <label class="campo">
+              <span>Grupo</span>
+              <select name="grupo">
+                <option value="instalacao">🏠 Instalação ou benfeitoria</option>
+                <option value="maquina">🚜 Máquina</option>
+                <option value="equipamento">⚙️ Equipamento</option>
+                <option value="implemento">🔧 Implemento</option>
+                <option value="terra">🌎 Terra</option>
+              </select>
+            </label>
+            <label class="campo"><span>Tipo</span><select name="tipo_id"></select></label>
+            <label class="campo"><span>Descrição</span><input name="descricao" type="text" maxlength="80" autocomplete="off" placeholder="ex.: Curral coberto, Trator Valtra A950"></label>
+            <label class="campo"><span>Quantidade (opcional)</span><input name="quantidade" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label class="campo"><span>Unidade (opcional)</span><input name="unidade" type="text" maxlength="20" autocomplete="off" placeholder="ex.: m², m de cerca, un"></label>
+            <label class="campo" data-bem-para="atual novo">
+              <span>Estado (opcional)</span>
+              <select name="estado"><option value="">—</option><option value="bom">bom</option><option value="regular">regular</option><option value="ruim">ruim</option></select>
+            </label>
+            <label class="campo" data-bem-para="atual novo">
+              <span>Como calcular a depreciação</span>
+              <select name="metodo">
+                <option value="atual">Pelo valor de HOJE (quanto vale e quantos anos ainda dura)</option>
+                <option value="novo">Pelo valor de NOVO (preço de um igual novo, ano da compra e vida útil)</option>
+              </select>
+            </label>
+            <label class="campo" data-bem-para="atual novo terra"><span>Ano da construção ou da compra (opcional no valor de hoje)</span><input name="ano" type="number" min="1900" inputmode="numeric"></label>
+            <label class="campo" data-bem-para="novo"><span>Valor de um item NOVO igual (R$)</span><input name="valor_novo" type="text" inputmode="decimal" autocomplete="off" placeholder="ex.: 350.000,00"></label>
+            <label class="campo" data-bem-para="novo"><span>Vida útil total (anos)</span><input name="vida_util_anos" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label class="campo" data-bem-para="atual terra"><span>Quanto vale hoje (R$) / valor da terra</span><input name="valor_atual" type="text" inputmode="decimal" autocomplete="off" placeholder="ex.: 80.000,00"></label>
+            <label class="campo" data-bem-para="atual"><span>Quantos anos ainda dura</span><input name="vida_restante_anos" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label class="campo" data-bem-para="atual terra"><span>Data da avaliação</span><input name="avaliado_em" type="date"></label>
+            <label class="campo" data-bem-para="terra"><span>Área (hectares)</span><input name="area_ha" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label class="campo" data-bem-para="atual novo"><span>Valor residual (% que ainda vale no fim da vida)</span><input name="residual_pct" type="text" inputmode="decimal" autocomplete="off" placeholder="ex.: 10"></label>
+            <p id="bemVidaSugerida" class="login-texto"></p>
+            <strong>Divisão entre os centros de custo</strong>
+            <div id="bemRateio"></div>
+            <p id="bemSomaRateio" class="login-texto"></p>
+            <button type="button" id="btnBemMaisCentro" class="link">➕ Outro centro</button>
+            <label class="campo"><span>Observações (opcional)</span><input name="observacoes" type="text" maxlength="200" autocomplete="off"></label>
+            <label id="bemMotivo" class="campo" hidden><span>Motivo da correção</span><input name="motivo" type="text" maxlength="200" autocomplete="off" placeholder="ex.: avaliação nova"></label>
+            <p id="bemPrevia" class="aviso"></p>
+            <button type="submit" class="primario">Salvar</button>
+            <button type="button" id="btnBemCancelar" class="link">Cancelar</button>
+          </form>
+          <form id="formBemSaida" class="pastos-form" novalidate hidden>
+            <strong id="tituloBemSaida">Tirar do inventário</strong>
+            <input name="id" type="hidden">
+            <label class="campo">
+              <span>O que aconteceu</span>
+              <select name="situacao"><option value="vendido">Vendido</option><option value="baixado">Baixado (quebrou, perdeu, demolido, doado)</option></select>
+            </label>
+            <label class="campo"><span>Data</span><input name="data" type="date"></label>
+            <label id="bemValorVenda" class="campo"><span>Valor da venda (R$)</span><input name="valor_venda" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label class="campo"><span>Motivo</span><input name="motivo" type="text" maxlength="200" autocomplete="off"></label>
+            <p class="login-texto">Nada é apagado: o item vai para "Vendidos e baixados" e deixa de depreciar a partir do mês da saída. A venda não entra no financeiro sozinha: lance a receita.</p>
+            <button type="submit" class="primario">Confirmar</button>
+            <button type="button" id="btnBemSaidaCancelar" class="link">Cancelar</button>
+          </form>
+          <p id="erroBem" class="erro" role="alert" hidden></p>
+          <p id="okBem" class="aviso ok" hidden></p>
+          <button type="button" id="btnNovoBem" class="secundario">➕ Novo item</button>
+        </div>
+        <div id="fazendaPlanejar" class="cartao" hidden>
+          <strong>📅 Planejar o ano</strong>
+          <p class="login-texto">O plano de receitas e despesas do ano, com o leite projetado pelo rebanho da fazenda (partos, secagens, descarte, novilhas que vão parir). Os números sugeridos vêm do histórico da fazenda pela <b>mediana</b>; tudo pode ser mudado.</p>
+          <p id="planejarSituacao" class="login-texto"></p>
+          <div id="planejarCorpo"></div>
+          <p id="erroPlanejar" class="erro" role="alert" hidden></p>
+        </div>
+        <div id="fazendaPlanoExec" class="cartao" hidden>
+          <strong>📊 Planejado × executado</strong>
+          <p class="login-texto">O plano <b>aprovado</b> do ano ao lado do que foi lançado: linha por linha, o acumulado dos meses fechados, o ano e os alertas (despesa acima do planejado, receita e leite abaixo).</p>
+          <p id="planoExecSituacao" class="login-texto"></p>
+          <div id="planoExecCorpo"></div>
+        </div>
+        <div id="fazendaFamilia" class="cartao" hidden>
+          <strong>👨‍👩‍👧 Mão de obra da família</strong>
+          <p class="login-texto">Quem é da família e trabalha na fazenda <b>sem salário lançado</b>. Não sai do caixa, mas tem custo: o que a fazenda pagaria a um empregado para fazer o mesmo serviço (salário + encargos). Entra no custo operacional total (COT). Quem já recebe salário lançado nas despesas (2.03.01) <b>não</b> entra aqui, senão conta duas vezes.</p>
+          <p id="familiaSituacao" class="login-texto"></p>
+          <div id="familiaMes"></div>
+          <div id="familiaLista" class="rebanho-lista"></div>
+          <form id="formFamilia" class="pastos-form" novalidate hidden>
+            <strong id="tituloFamilia">Nova pessoa da família</strong>
+            <input name="id" type="hidden">
+            <label class="campo" data-fam-para="nova corrigir"><span>Nome</span><input name="nome" type="text" maxlength="60" autocomplete="off"></label>
+            <label class="campo" data-fam-para="nova corrigir"><span>Função (opcional)</span><input name="funcao" type="text" maxlength="60" autocomplete="off" placeholder="ex.: pai, ordenha e trato"></label>
+            <label class="campo" data-fam-para="nova corrigir"><span>Trabalha na fazenda desde</span><input name="inicio" type="date"></label>
+            <label class="campo" data-fam-para="valor"><span>Vale a partir de</span><input name="vale_desde" type="date"></label>
+            <label class="campo" data-fam-para="nova valor"><span>Valor por mês (R$): o que pagaria a um empregado igual</span><input name="valor_mes" type="text" inputmode="decimal" autocomplete="off" placeholder="ex.: 2.500,00"></label>
+            <div data-fam-para="nova valor">
+              <strong>Divisão entre os centros de custo</strong>
+              <div id="familiaRateio"></div>
+              <p id="familiaSomaRateio" class="login-texto"></p>
+              <button type="button" id="btnFamiliaMaisCentro" class="link">➕ Outro centro</button>
+            </div>
+            <label class="campo" data-fam-para="valor"><span>Observação (opcional)</span><input name="observacao" type="text" maxlength="200" autocomplete="off" placeholder="ex.: reajuste do salário mínimo"></label>
+            <label class="campo" data-fam-para="corrigir"><span>Motivo da correção</span><input name="motivo" type="text" maxlength="200" autocomplete="off"></label>
+            <p class="login-texto" data-fam-para="valor">Na mesma data de um valor que já existe, corrige aquele valor. Os meses antes desta data continuam com o valor antigo.</p>
+            <button type="submit" class="primario">Salvar</button>
+            <button type="button" id="btnFamiliaCancelar" class="link">Cancelar</button>
+          </form>
+          <form id="formFamiliaFim" class="pastos-form" novalidate hidden>
+            <strong id="tituloFamiliaFim">Saiu da fazenda</strong>
+            <input name="id" type="hidden">
+            <label class="campo"><span>Último dia de trabalho</span><input name="fim" type="date"></label>
+            <label class="campo"><span>Motivo</span><input name="motivo" type="text" maxlength="200" autocomplete="off" placeholder="ex.: mudou para a cidade, passou a ter salário"></label>
+            <button type="submit" class="primario">Confirmar</button>
+            <button type="button" id="btnFamiliaFimCancelar" class="link">Cancelar</button>
+          </form>
+          <p id="erroFamilia" class="erro" role="alert" hidden></p>
+          <p id="okFamilia" class="aviso ok" hidden></p>
+          <button type="button" id="btnNovaPessoaFamilia" class="secundario">➕ Pessoa da família</button>
         </div>
         <div id="fazendaInventario" class="cartao" hidden>
           <strong>💰 Inventário do rebanho</strong>

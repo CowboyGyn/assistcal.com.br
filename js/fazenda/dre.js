@@ -59,3 +59,41 @@ export function calcularDre(linhas, competencia, litros) {
 
 // Meses com dados, do mais novo para o mais velho ("2026-07-01", ...).
 export const mesesDoDre = (linhas) => [...new Set(linhas.map((l) => l.competencia))].sort().reverse();
+
+// COT e CT do mês (scripts 105 a 107). d = resultado do calcularDre; custo = o mês do
+// custo_total_app {mes, taxa_padrao, taxa_fazenda, centros: [{entra_no_custo, depreciacao,
+// mao_obra, capital_bens, capital_terra, capital_rebanho, rebanho_estimado}]}.
+// Mesmo sinal do DRE: custo negativo. Só os centros que entram no custo do leite (não
+// Particular nem safra). Juros do mês = capital × taxa ao ano ÷ 100 ÷ 12.
+// Devolve null sem dados; com taxa da fazenda, também o CT e o lucro com ela ("fazenda").
+export function calcularCustoTotal(d, custo) {
+  if (!d || !custo) return null;
+  const centros = (custo.centros || []).filter((c) => c.entra_no_custo);
+  const soma = (campo) => centros.reduce((s, c) => s + Number(c[campo] || 0), 0);
+  const depreciacao = -soma("depreciacao");
+  const maoObra = -soma("mao_obra");
+  const capital = soma("capital_bens") + soma("capital_rebanho");
+  const terraValor = soma("capital_terra");
+  const cot = d.coe + depreciacao + maoObra;
+  const porLitro = (v) => (d.litros ? v / d.litros : null);
+  const comTaxa = (taxa) => {
+    if (taxa == null) return null;
+    const juros = -capital * Number(taxa) / 100 / 12;
+    const terra = -terraValor * Number(taxa) / 100 / 12;
+    const ct = cot + juros + terra;
+    const lucro = d.receitaLiquida + ct;
+    return { taxa: Number(taxa), juros, terra, ct, lucro, porLitro: { ct: porLitro(ct), lucro: porLitro(lucro) } };
+  };
+  return {
+    depreciacao,
+    maoObra,
+    cot,
+    margemLiquida: d.receitaLiquida + cot,
+    capital,
+    terraValor,
+    estimado: (custo.centros || []).some((c) => c.rebanho_estimado),
+    padrao: comTaxa(custo.taxa_padrao),
+    fazenda: comTaxa(custo.taxa_fazenda),
+    porLitro: { cot: porLitro(cot), margemLiquida: porLitro(d.receitaLiquida + cot) },
+  };
+}

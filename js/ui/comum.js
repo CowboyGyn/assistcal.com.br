@@ -284,3 +284,57 @@ export function graficoBarras({ valores, rotulos, cor, formatar, dicas, descrica
 
   return `<svg class="grafico" viewBox="0 0 ${L} ${A}" role="img" aria-label="${escapar(descricao)}">${grade}${barras}</svg>`;
 }
+
+// Aviso de erro LOGO EMBAIXO do campo ou botão que deu o problema (regra do Weder: nunca no alto do
+// cartão). Com area: apaga antes os avisos da área (um aviso por vez, ex.: formulário de lançar).
+// Sem area: cada campo guarda o SEU aviso até ser corrigido (tirarAviso), como no 📅 Planejamento,
+// onde a pessoa mexe em vários campos e um aviso não pode apagar o do outro.
+// O campo fica com a borda vermelha (classe "falta").
+const avisos = new WeakMap(); // campo → o aviso dele
+export function avisoPerto(el, texto, { area = null, guardado = false } = {}) {
+  if (area) limparAvisos(area);
+  else tirarAviso(el);
+  const p = document.createElement("p");
+  p.className = "erro aviso-campo";
+  p.setAttribute("role", "alert");
+  p.textContent = `⚠️ ${texto}${guardado ? " O valor não foi guardado." : ""}`;
+  let no = p;
+  const linha = el.closest("tr");
+  if (linha) {
+    // campo numa tabela: o aviso entra numa linha nova logo abaixo da linha do campo
+    // (depois da tabela inteira ele ficava escondido no fim da caixa que rola)
+    const tr = document.createElement("tr");
+    tr.className = "aviso-campo";
+    const td = document.createElement("td");
+    td.colSpan = Math.max(1, ...[...linha.closest("table").rows].map((r) => [...r.cells].reduce((t, c) => t + c.colSpan, 0)));
+    p.classList.remove("aviso-campo");
+    td.appendChild(p);
+    tr.appendChild(td);
+    // outro aviso já embaixo desta linha (outro campo da mesma linha): o novo vai depois dele
+    let depois = linha;
+    while (depois.nextElementSibling?.classList.contains("aviso-campo")) depois = depois.nextElementSibling;
+    depois.after(tr);
+    no = tr;
+  } else (el.closest("label") || el).after(p);
+  avisos.set(el, no);
+  if (el.matches("input, select, textarea")) {
+    if (!el.classList.contains("falta")) el.dataset.faltaDoAviso = "1"; // só esta borda sai ao limpar
+    el.classList.add("falta");
+    el.focus();
+    el.select?.();
+  }
+}
+
+// tira o aviso de UM campo (ele foi corrigido)
+export function tirarAviso(el) {
+  avisos.get(el)?.remove();
+  avisos.delete(el);
+  if (el.dataset?.faltaDoAviso) { el.classList.remove("falta"); delete el.dataset.faltaDoAviso; }
+}
+
+// apaga os avisos de campo de uma área (e a borda vermelha que eles puseram;
+// campo vazio que precisa ser preenchido continua marcado)
+export function limparAvisos(area = document) {
+  area.querySelectorAll(".aviso-campo").forEach((x) => x.remove());
+  area.querySelectorAll("[data-falta-do-aviso]").forEach((x) => { x.classList.remove("falta"); delete x.dataset.faltaDoAviso; });
+}

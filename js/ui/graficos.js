@@ -236,19 +236,26 @@ export function graficoColunas(caixa, { pontos, fmtY, rotulo, datas = false, aoC
   mostrar = ligarTeclado(m, pontos.length, mostrar, pontos, aoClicar);
 }
 
-// Pontos (x, y numéricos). pontos = [{x, y, dica: [linhas]}]
-// linhaY = {y, texto}: uma linha tracejada de referência (ex.: a meta), com o nome na ponta
-export function graficoPontos(caixa, { pontos, fmtY, fmtX, nomeX, rotulo, maxX, aoClicar, topoMinimo = 0, linhaY = null }) {
+// Pontos (x, y numéricos). pontos = [{x, y, dica: [linhas], fora}] (fora = ponto fora do padrão: outra cor)
+// linhaY = {y, texto} ou linhasY = [...]: linhas tracejadas de referência na altura (ex.: a meta), com o nome na ponta
+// linhasX = [{x, texto}]: linhas tracejadas de referência em pé (ex.: idade ideal), com o nome embaixo
+export function graficoPontos(caixa, { pontos, fmtY, fmtX, nomeX, rotulo, maxX, aoClicar, topoMinimo = 0, linhaY = null, linhasY = [], linhasX = [] }) {
   if (!pontos.length) return vazio(caixa);
-  const m = moldura(caixa, { maxY: Math.max(topoMinimo, linhaY?.y ?? 0, ...pontos.map((p) => p.y)), fmtY, nomeX, rotulo });
-  if (linhaY) {
-    svgEl("line", { x1: m.area.x0, x2: m.area.x1, y1: m.y(linhaY.y), y2: m.y(linhaY.y), class: "graf-meta" }, m.svg);
-    const t = svgEl("text", { x: m.area.x1, y: m.y(linhaY.y) - 5, "text-anchor": "end", class: "graf-texto" }, m.svg);
-    t.textContent = linhaY.texto;
+  const refY = [...(linhaY ? [linhaY] : []), ...linhasY];
+  const m = moldura(caixa, { maxY: Math.max(topoMinimo, ...refY.map((l) => l.y), ...pontos.map((p) => p.y)), fmtY, nomeX, rotulo });
+  for (const l of refY) {
+    svgEl("line", { x1: m.area.x0, x2: m.area.x1, y1: m.y(l.y), y2: m.y(l.y), class: "graf-meta" }, m.svg);
+    const t = svgEl("text", { x: m.area.x1, y: m.y(l.y) - 5, "text-anchor": "end", class: "graf-texto" }, m.svg);
+    t.textContent = l.texto;
   }
-  const marcas = marcasY(maxX ?? Math.max(...pontos.map((p) => p.x)));
+  const marcas = marcasY(Math.max(maxX ?? Math.max(...pontos.map((p) => p.x)), ...linhasX.map((l) => l.x)));
   const topoX = marcas.at(-1);
   const x = (v) => m.area.x0 + (v / topoX) * (m.area.x1 - m.area.x0);
+  for (const l of linhasX) {
+    svgEl("line", { x1: x(l.x), x2: x(l.x), y1: m.area.y1, y2: m.area.y0, class: "graf-meta" }, m.svg);
+    const t = svgEl("text", { x: x(l.x) - 4, y: m.area.y0 - 6, "text-anchor": "end", class: "graf-texto" }, m.svg);
+    t.textContent = l.texto;
+  }
   for (const v of marcas) {
     if (v === topoX) continue; // o último número dá lugar ao nome do eixo
     const t = svgEl("text", { x: x(v), y: m.area.y0 + 16, "text-anchor": v === 0 ? "start" : "middle", class: "graf-texto" }, m.svg);
@@ -256,7 +263,7 @@ export function graficoPontos(caixa, { pontos, fmtY, fmtX, nomeX, rotulo, maxX, 
   }
   const ordem = [...pontos].sort((a, b) => a.x - b.x);
   const apagar = temDestaque(ordem);
-  const bolas = ordem.map((p) => svgEl("circle", { cx: x(p.x), cy: m.y(p.y), r: p.destaque ? 7 : 5, class: `graf-ponto${apagar && !p.destaque ? " apagada" : ""}` }, m.svg));
+  const bolas = ordem.map((p) => svgEl("circle", { cx: x(p.x), cy: m.y(p.y), r: p.destaque ? 7 : 5, class: `graf-ponto${p.fora ? " fora" : ""}${apagar && !p.destaque ? " apagada" : ""}` }, m.svg));
   let mostrar = (i) => {
     bolas.forEach((b, j) => b.classList.toggle("ativa", i === j));
     mostrarDica(m, x(ordem[i].x), m.y(ordem[i].y), ordem[i].dica);

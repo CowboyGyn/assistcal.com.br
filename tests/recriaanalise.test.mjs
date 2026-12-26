@@ -64,3 +64,12 @@ test("números do alto com filtro", () => {
     { animais: 2, idadeMedia: 10.5, comPeso: 2, recria: 2, pctAdulto: 33, gmd: 0.45, pesagensGmd: 2, abaixoMeta: 1 });
   assert.equal(numerosRecria([], p, "2026-12-23").pctAdulto, null);
 });
+
+test("pesagem fora do padrão: atrasada para cobrir ou para parir", async () => {
+  const { foraDoPadrao } = await import("../js/fazenda/recriaanalise.js");
+  assert.equal(foraDoPadrao(4, 17), null);          // bezerra: sem meta ainda
+  assert.equal(foraDoPadrao(13.9, 40), null);       // antes dos 14 meses
+  assert.match(foraDoPadrao(21, 49), /atrasada para cobrir/);
+  assert.equal(foraDoPadrao(22.5, 73), null);       // na meta e antes dos 24 meses
+  assert.match(foraDoPadrao(25, 80), /25 meses e ainda não pariu/);
+});

@@ -120,7 +120,7 @@ export async function baixarCadastros(fazenda) {
 // Gerencial (só o financeiro recebe: para os outros as regras do banco devolvem listas vazias):
 // DRE por mês (view dre_mensal), litros vendidos por mês e saldo de cada conta.
 export async function baixarGerencial(fazenda) {
-  const [dre, litros, saldos, concentrado] = await Promise.all([
+  const [dre, litros, saldos, concentrado, custos] = await Promise.all([
     consultar("dre_mensal", { select: "competencia,linha,centro_nome,valor", fazenda_id: `eq.${fazenda}` }),
     consultar("litros_competencia", { select: "competencia,litros", fazenda_id: `eq.${fazenda}` }),
     consultar("saldo_contas", { select: "id,nome,tipo,saldo_atual", fazenda_id: `eq.${fazenda}`, ativa: "eq.true", order: "id" }),
@@ -128,8 +128,10 @@ export async function baixarGerencial(fazenda) {
     consultar("resultado_competencia", {
       select: "competencia,valor", fazenda_id: `eq.${fazenda}`, codigo: "in.(2.01.01.01,2.01.01.02,2.01.01.03)", entra_no_custo_producao: "is.true",
     }),
+    // COT e CT (script 107): depreciação, família e capital por mês; erro = sem COT/CT (o resto continua)
+    chamar("custo_total_app", { p_fazenda_id: fazenda }).catch(() => null),
   ]);
-  const dados = { dre, litros, saldos, concentrado };
+  const dados = { dre, litros, saldos, concentrado, custos };
   await guardar(fazenda, "gerencial", dados);
   return dados;
 }
@@ -180,6 +182,22 @@ export async function baixarInventario(fazenda) {
   return inventario;
 }
 
+// Inventário de recursos (script 105): instalações, máquinas, terra e a depreciação.
+// Quem não é do financeiro recebe {financeiro: false}.
+export async function baixarBens(fazenda) {
+  const bens = await chamar("bens_app", { p_fazenda_id: fazenda });
+  await guardar(fazenda, "bens", bens);
+  return bens;
+}
+
+// Mão de obra da família (script 106): pessoas, valores com "vale desde" e o valor do mês.
+// Quem não é do financeiro recebe {financeiro: false}.
+export async function baixarFamilia(fazenda) {
+  const familia = await chamar("familia_app", { p_fazenda_id: fazenda });
+  await guardar(fazenda, "familia", familia);
+  return familia;
+}
+
 // Dietas (script 83): alimentos da fazenda, lotes com os números para a formulação e o histórico.
 // Quem não vê custo recebe sem preços (o funcionário vê só os kg).
 export async function baixarDietas(fazenda) {
@@ -217,6 +235,25 @@ export async function baixarFinanceiro(fazenda) {
   return dados;
 }
 
+// Leite do dia por destino (script 111): 400 dias, ativos (todo membro vê).
+export async function baixarLeiteDiario(fazenda) {
+  const dados = await chamar("leite_diario_app", { p_fazenda_id: fazenda });
+  await guardar(fazenda, "leite_diario", dados);
+  return dados;
+}
+
+// Planejamento anual (scripts 108 a 110): plano, histórico, executado e os números do rebanho.
+// Só o financeiro recebe (os outros: {financeiro: false}).
+export async function baixarPlanejamento(fazenda) {
+  const [plano, rebanho] = await Promise.all([
+    chamar("planejamento_app", { p_fazenda_id: fazenda }),
+    chamar("planejamento_rebanho_app", { p_fazenda_id: fazenda }),
+  ]);
+  const dados = { plano, rebanho };
+  await guardar(fazenda, "planejamento", dados);
+  return dados;
+}
+
 export async function baixarTudo(fazenda) {
   const resultados = await Promise.allSettled([
     baixarRebanho(fazenda),
@@ -231,10 +268,14 @@ export async function baixarTudo(fazenda) {
     baixarDocumentos(fazenda),
     baixarPastos(fazenda),
     baixarInventario(fazenda),
+    baixarBens(fazenda),
+    baixarFamilia(fazenda),
     baixarDietas(fazenda),
     baixarColar(fazenda),
     baixarConciliacao(fazenda),
     baixarFinanceiro(fazenda),
+    baixarPlanejamento(fazenda),
+    baixarLeiteDiario(fazenda),
   ]);
   return resultados.filter((r) => r.status === "rejected").map((r) => r.reason);
 }
