@@ -1,10 +1,12 @@
 // Cache dos arquivos do app para uso offline no campo.
-// Ao alterar qualquer arquivo listado, incremente o NUMERO.
-const NUMERO = 57;
+// Ao alterar qualquer arquivo listado, aumente a VERSAO_APP (PRINCIPAL.MÉDIO.PEQUENO, js/versao.js):
+//   pequeno = correção/ajuste visual (1.0.0 → 1.0.1); médio = função nova (→ 1.1.0);
+//   principal = mudança grande (→ 2.0.0). Quando um sobe, os da direita voltam a zero.
+const VERSAO_APP = "1.0.0";
 // O mesmo arquivo roda nos dois endereços (/ateg-cal/ e /assist-cal/). Os caches são do domínio,
 // divididos pelos dois: cada endereço usa o próprio prefixo e só apaga os próprios caches.
 const PREFIXO = self.location.pathname.startsWith("/ateg-cal/") ? "ateg-cal" : "assist-cal";
-const VERSAO = `${PREFIXO}-v${NUMERO}`;
+const VERSAO = `${PREFIXO}-v${VERSAO_APP}`;
 const ARQUIVOS = [
   "./",
   "index.html",
@@ -13,6 +15,7 @@ const ARQUIVOS = [
   "js/tema.js",
   "js/config.js",
   "js/uso.js",
+  "js/versao.js",
   "js/ranking.js",
   "js/ui/login.js",
   "js/ui/versenha.js",

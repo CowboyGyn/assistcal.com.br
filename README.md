@@ -28,7 +28,7 @@ node --test tests/*.test.mjs
 
 ## Publicar uma atualização
 
-1. Aumente `NUMERO` em `sw.js`, senão os celulares continuam com a versão antiga.
+1. Aumente a `VERSAO_APP` em `sw.js` (1.0.0 → 1.0.1 correção; → 1.1.0 função nova; → 2.0.0 mudança grande), senão os celulares continuam com a versão antiga.
 2. Faça commit e publique nos dois endereços: `git push novo main` (https://cowboygyn.github.io/assist-cal/)
    e `git push origin main` (https://cowboygyn.github.io/ateg-cal/). O GitHub Pages publica em cerca de 1 minuto.
 

@@ -29,7 +29,7 @@ Linha 1 com os cabeçalhos (qualquer ordem):
 2. *Executar como:* **Eu**. *Quem pode acessar:* **Qualquer pessoa**.
 3. Clique em **Implantar** e copie o endereço que termina em `/exec`.
 4. No app, abra `js/config.js` e cole o endereço em `LOGIN_URL`.
-5. Em `sw.js`, aumente o `NUMERO` para os celulares receberem a mudança.
+5. Em `sw.js`, aumente a `VERSAO_APP` para os celulares receberem a mudança.
 
 Se alterar o `Codigo.gs` depois: aumente `VERSAO` no topo do arquivo, anote a mudança no
 histórico e publique em **Implantar → Gerenciar implantações → editar → Nova versão**

@@ -1,6 +1,7 @@
 // Contagem de uso dos módulos: guarda os eventos no aparelho (funciona offline) e
 // envia em lote para o Apps Script, que grava na aba "Uso" da planilha.
 import { LOGIN_URL, PREFIXO_VERSAO } from "./config.js";
+import { maiorVersao } from "./versao.js";
 import { sessaoAtual } from "./ui/login.js";
 
 const CHAVE_FILA = "ateg-cal:uso";
@@ -43,11 +44,9 @@ const PREFIXO_COPIA = (globalThis.location?.pathname ?? "").startsWith("/ateg-ca
 
 export async function versaoApp() {
   try {
-    // durante a atualização há duas cópias (a velha e a nova): vale a de número maior
-    const numeros = (await caches.keys())
-      .filter((k) => k.startsWith(`${PREFIXO_COPIA}-v`))
-      .map((k) => Number(k.slice(`${PREFIXO_COPIA}-v`.length)) || 0);
-    return numeros.length ? `${PREFIXO_VERSAO}-v${Math.max(...numeros)}` : "";
+    // durante a atualização há duas cópias (a velha e a nova): vale a mais nova (js/versao.js)
+    const versao = maiorVersao(await caches.keys(), PREFIXO_COPIA);
+    return versao ? `${PREFIXO_VERSAO}-v${versao}` : "";
   } catch {
     return "";
   }
@@ -57,7 +56,7 @@ export async function versaoApp() {
 export async function versaoDoArquivo() {
   try {
     const texto = await (await fetch("sw.js", { cache: "no-store" })).text();
-    return texto.match(/const NUMERO = (\d+);/)?.[1] ?? "";
+    return texto.match(/const VERSAO_APP = "([\d.]+)";/)?.[1] ?? "";
   } catch {
     return "";
   }
